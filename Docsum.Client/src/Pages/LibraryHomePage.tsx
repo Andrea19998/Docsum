@@ -1,9 +1,14 @@
 import { Link, useOutletContext } from 'react-router-dom';
+import { FileText, Folder as FolderIcon } from 'lucide-react';
 import StatusBadge from '../documents/StatusBadge.tsx';
 import { useDocuments } from '../documents/useDocuments.ts';
 import { useFolders } from '../folders/useFolders.ts';
 import { getFolderPath } from '../folders/utils.ts';
+import type { Folder } from '../folders/types.ts';
 import type { LibraryContext } from '../layout/LibraryLayout.tsx';
+import { startDocumentDrag } from '../library/dnd.ts';
+import MoveToFolder from '../library/MoveToFolder.tsx';
+import { useDropTarget } from '../library/useDropTarget.ts';
 import styles from './LibraryHomePage.module.css';
 
 function formatDate(iso: string) {
@@ -82,24 +87,14 @@ function LibraryHomePage() {
                 <section className={styles.section}>
                     <h2 className={styles.sectionTitle}>Folders</h2>
                     <div className={styles.folderGrid}>
-                        {subfolders.map((folder) => {
-                            const documentCount = documents.filter(
-                                (d) => d.folderId === folder.id).length;
-                            return (
-                                <button
-                                    key={folder.id}
-                                    type="button"
-                                    className={styles.folderCard}
-                                    onClick={() => setSelectedFolderId(folder.id)}
-                                >
-                                    <span className={styles.folderIcon} aria-hidden="true">📁</span>
-                                    <span className={styles.folderName}>{folder.name}</span>
-                                    <span className={styles.folderCount}>
-                                        {documentCount} {documentCount === 1 ? 'item' : 'items'}
-                                    </span>
-                                </button>
-                            );
-                        })}
+                        {subfolders.map((folder) => (
+                            <FolderCard
+                                key={folder.id}
+                                folder={folder}
+                                documentCount={documents.filter((d) => d.folderId === folder.id).length}
+                                onOpen={() => setSelectedFolderId(folder.id)}
+                            />
+                        ))}
                     </div>
                 </section>
             )}
@@ -112,20 +107,26 @@ function LibraryHomePage() {
                         <div className={styles.empty}>
                             <p>No documents here yet.</p>
                             <p className={styles.hint}>
-                                Use <strong>Upload PDF</strong> in the sidebar to add a letter
-                                {selectedFolder ? ` to ${selectedFolder.name}` : ''}.
+                                Use <strong>Upload PDF</strong> in the sidebar, or drop a PDF onto a folder,
+                                to add a letter{selectedFolder ? ` to ${selectedFolder.name}` : ''}.
                             </p>
                         </div>
                     ) : (
                         <ul className={styles.list}>
                             {docs.map((doc) => (
-                                <li key={doc.id}>
-                                    <Link to={`/documents/${doc.id}`} className={styles.item}>
-                                        <span className={styles.itemIcon} aria-hidden="true">📄</span>
+                                <li key={doc.id} className={styles.row}>
+                                    <Link
+                                        to={`/documents/${doc.id}`}
+                                        className={styles.item}
+                                        draggable
+                                        onDragStart={(e) => startDocumentDrag(e, doc)}
+                                    >
+                                        <FileText className={styles.itemIcon} size={18} aria-hidden="true" />
                                         <span className={styles.itemName}>{doc.fileName}</span>
                                         <StatusBadge status={doc.status} />
                                         <span className={styles.itemDate}>{formatDate(doc.createdAt)}</span>
                                     </Link>
+                                    <MoveToFolder document={doc} variant="icon" className={styles.rowMenu} />
                                 </li>
                             ))}
                         </ul>
@@ -133,6 +134,29 @@ function LibraryHomePage() {
                 </section>
             )}
         </div>
+    );
+}
+
+function FolderCard({ folder, documentCount, onOpen }: {
+    folder: Folder;
+    documentCount: number;
+    onOpen: () => void;
+}) {
+    const { isOver, dropProps } = useDropTarget({ folderId: folder.id });
+
+    return (
+        <button
+            type="button"
+            className={`${styles.folderCard} ${isOver ? styles.dropOver : ''}`}
+            onClick={onOpen}
+            {...dropProps}
+        >
+            <FolderIcon className={styles.folderIcon} size={20} aria-hidden="true" />
+            <span className={styles.folderName}>{folder.name}</span>
+            <span className={styles.folderCount}>
+                {isOver ? 'Drop to move here' : `${documentCount} ${documentCount === 1 ? 'item' : 'items'}`}
+            </span>
+        </button>
     );
 }
 

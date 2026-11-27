@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useMatch } from 'react-router-dom';
+import { ChevronDown, ChevronRight, Ellipsis, FileText, Folder as FolderIcon, FolderOpen, FolderPlus } from 'lucide-react';
 import type { DocumentListItem } from '../documents/types.ts';
 import { useCreateFolder, useDeleteFolder, useUpdateFolder } from '../folders/useFolders.ts';
 import type { Folder } from '../folders/types.ts';
+import { startDocumentDrag } from '../library/dnd.ts';
+import MoveToFolder from '../library/MoveToFolder.tsx';
+import { useDropTarget } from '../library/useDropTarget.ts';
 import styles from './FolderTree.module.css';
 
 type Props = {
@@ -132,16 +136,22 @@ export default function FolderTree({
     };
 
     const renderDocument = (document: DocumentListItem, depth: number) => (
-        <li key={`doc-${document.id}`}>
+        <li
+            key={`doc-${document.id}`}
+            className={`${styles.docRow} ${selectedDocId === document.id ? styles.selected : ''}`}
+        >
             <Link
                 to={`/documents/${document.id}`}
-                className={`${styles.document} ${selectedDocId === document.id ? styles.selected : ''}`}
+                className={styles.document}
                 style={{ paddingLeft: 12 + depth * 14 }}
                 title={document.fileName}
+                draggable
+                onDragStart={(e) => startDocumentDrag(e, document)}
             >
-                <span className={styles.docIcon} aria-hidden="true">📄</span>
+                <FileText className={styles.docIcon} size={15} aria-hidden="true" />
                 <span className={styles.docName}>{document.fileName}</span>
             </Link>
+            <MoveToFolder document={document} variant="icon" className={styles.docMenu} />
         </li>
     );
 
@@ -154,7 +164,13 @@ export default function FolderTree({
 
         return (
             <li key={`folder-${folder.id}`} className={styles.node}>
-                <div className={styles.row} style={{ paddingLeft: 4 + depth * 14 }}>
+                <FolderDropRow
+                    folderId={folder.id}
+                    style={{ paddingLeft: 4 + depth * 14 }}
+                    onLinger={() => {
+                        if (!expanded.has(folder.id)) toggle(folder.id);
+                    }}
+                >
                     <button
                         type="button"
                         className={styles.chevron}
@@ -162,7 +178,9 @@ export default function FolderTree({
                         aria-expanded={isOpen}
                         aria-label={isOpen ? 'Collapse folder' : 'Expand folder'}
                     >
-                        {isOpen ? '▾' : '▸'}
+                        {isOpen
+                            ? <ChevronDown size={14} aria-hidden="true" />
+                            : <ChevronRight size={14} aria-hidden="true" />}
                     </button>
 
                     {renamingId === folder.id ? (
@@ -181,9 +199,9 @@ export default function FolderTree({
                             }}
                             title={folder.name}
                         >
-                            <span className={styles.folderIcon} aria-hidden="true">
-                                {isOpen ? '📂' : '📁'}
-                            </span>
+                            {isOpen
+                                ? <FolderOpen className={styles.folderIcon} size={16} aria-hidden="true" />
+                                : <FolderIcon className={styles.folderIcon} size={16} aria-hidden="true" />}
                             <span className={styles.nameText}>{folder.name}</span>
                         </button>
                     )}
@@ -194,9 +212,9 @@ export default function FolderTree({
                         onClick={() => setMenuId(menuId === folder.id ? null : folder.id)}
                         aria-label={`Actions for ${folder.name}`}
                     >
-                        ⋯
+                        <Ellipsis size={16} aria-hidden="true" />
                     </button>
-                </div>
+                </FolderDropRow>
 
                 {menuId === folder.id && (
                     <div className={styles.actions} style={{ paddingLeft: 24 + depth * 14 }}>
@@ -250,7 +268,8 @@ export default function FolderTree({
     return (
         <div className={styles.tree}>
             <button type="button" className={styles.newFolder} onClick={() => startCreate(null)}>
-                + New folder
+                <FolderPlus size={15} aria-hidden="true" />
+                New folder
             </button>
 
             {creatingParent === null && (
@@ -273,6 +292,27 @@ export default function FolderTree({
             )}
 
             {actionError && <p className={styles.error}>{actionError}</p>}
+        </div>
+    );
+}
+
+/** A folder row that accepts dragged documents and PDFs; expands itself when hovered during a drag. */
+function FolderDropRow({
+    folderId,
+    style,
+    onLinger,
+    children,
+}: {
+    folderId: number;
+    style: CSSProperties;
+    onLinger: () => void;
+    children: ReactNode;
+}) {
+    const { isOver, dropProps } = useDropTarget({ folderId, onLinger });
+
+    return (
+        <div className={`${styles.row} ${isOver ? styles.dropOver : ''}`} style={style} {...dropProps}>
+            {children}
         </div>
     );
 }

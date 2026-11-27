@@ -17,10 +17,11 @@
 
 .brand {
     color: var(--accent-bright);
-    font-size: 1.2rem;
+    font-size: 1.6rem;
     font-weight: 700;
+    line-height: 1;
     text-decoration: none;
-    letter-spacing: 0.01em;
+    letter-spacing: -0.01em;
 }
 
 .account {
@@ -86,30 +87,92 @@
 }
 
 .uploadBox {
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
-    padding: 0.75rem;
-    border-radius: 10px;
+    gap: 0.5rem;
+    padding: 0.9rem;
+    border: 1px dashed rgba(243, 244, 246, 0.16);
+    border-radius: 12px;
     background-color: rgba(70, 72, 88, 0.4);
-    border: 1px solid rgba(243, 244, 246, 0.06);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+
+    &.dropOver {
+        border-color: var(--accent-bright);
+        background-color: rgba(217, 155, 127, 0.14);
+    }
 }
 
-.uploadTarget {
+.uploadLabel {
     color: rgba(243, 244, 246, 0.55);
-    font-size: 0.75rem;
-    line-height: 1.35;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
 
-    & strong {
-        color: rgba(243, 244, 246, 0.9);
+.uploadFolder {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    color: var(--text-light);
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.uploadFolderIcon {
+    flex: 0 0 auto;
+    color: var(--accent-bright);
+}
+
+.uploadFolderName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.uploadHint {
+    color: rgba(243, 244, 246, 0.45);
+    font-size: 0.75rem;
+    text-align: center;
+
+    .dropOver & {
+        color: var(--accent-bright);
         font-weight: 600;
     }
 }
+
+.dndHint {
+    margin-top: auto;
+    padding: 0.5rem 0.4rem 0;
+    color: rgba(243, 244, 246, 0.35);
+    font-size: 0.72rem;
+    line-height: 1.45;
+}
+
+/* Touch screens have no HTML drag & drop; the ⋯ "Move to" menu covers moving there. */
+@media (hover: none) {
+    .dndHint,
+    .uploadHint {
+        display: none;
+    }
+}
+
 
 .nav {
     display: flex;
     flex-direction: column;
     min-height: 0;
+}
+
+.allIcon {
+    flex: 0 0 auto;
+    color: var(--accent-muted);
+
+    .selected & {
+        color: var(--accent-bright);
+    }
 }
 
 .allRow {
@@ -178,7 +241,9 @@
     }
 
     .menuToggle {
-        display: block;
+        display: flex;
+        align-items: center;
+        justify-content: center;
     }
 
     .sidebar {
@@ -207,4 +272,11 @@
         background-color: rgba(0, 0, 0, 0.45);
         cursor: pointer;
     }
+}
+
+/* Last, so it wins over .selected while something is dragged over the row. */
+.allRow.dropOver {
+    outline: 2px dashed var(--accent-bright);
+    outline-offset: -2px;
+    background-color: rgba(217, 155, 127, 0.2);
 }

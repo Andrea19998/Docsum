@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Trash2 } from 'lucide-react';
+import Markdown from '../components/Markdown.tsx';
 import StatusBadge from '../documents/StatusBadge.tsx';
 import {
     useAskDocument,
     useChatHistory,
     useDeleteDocument,
     useDocument,
-    useMoveDocument,
     useSummarizeDocument,
 } from '../documents/useDocuments.ts';
-import { useFolders } from '../folders/useFolders.ts';
-import { flattenFolders } from '../folders/utils.ts';
+import MoveToFolder from '../library/MoveToFolder.tsx';
 import styles from './DocumentPage.module.css';
 
 function formatDate(iso: string) {
@@ -25,8 +25,6 @@ function DocumentPage() {
     const navigate = useNavigate();
 
     const document = useDocument(id);
-    const foldersQuery = useFolders();
-    const move = useMoveDocument();
     const remove = useDeleteDocument();
     const history = useChatHistory(id);
     const ask = useAskDocument(id);
@@ -86,35 +84,17 @@ function DocumentPage() {
             {doc && (
                 <>
                     <header className={styles.heading}>
-                        <div className={styles.titleRow}>
-                            <h1 className={styles.title}>{doc.fileName}</h1>
-                            <StatusBadge status={doc.status} />
+                        <div className={styles.headingText}>
+                            <div className={styles.titleRow}>
+                                <h1 className={styles.title}>{doc.fileName}</h1>
+                                <StatusBadge status={doc.status} />
+                            </div>
+                            <div className={styles.meta}>
+                                <span>Uploaded {formatDate(doc.createdAt)}</span>
+                                <span className={styles.metaDot} aria-hidden="true">·</span>
+                                <MoveToFolder document={doc} variant="chip" />
+                            </div>
                         </div>
-                        <p className={styles.meta}>Uploaded {formatDate(doc.createdAt)}</p>
-                    </header>
-
-                    <div className={styles.toolbar}>
-                        <label className={styles.moveLabel}>
-                            Folder
-                            <select
-                                className={styles.select}
-                                value={doc.folderId ?? ''}
-                                disabled={move.isPending}
-                                onChange={(e) => move.mutate({
-                                    id: doc.id,
-                                    folderId: e.target.value === '' ? null : Number(e.target.value),
-                                })}
-                            >
-                                <option value="">All documents (root)</option>
-                                {flattenFolders(foldersQuery.data ?? []).map((folder) => (
-                                    <option key={folder.id} value={folder.id}>
-                                        {'\u00A0\u00A0'.repeat(folder.depth)}
-                                        {folder.depth > 0 ? '↳ ' : ''}
-                                        {folder.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
 
                         <button
                             type="button"
@@ -122,15 +102,12 @@ function DocumentPage() {
                             onClick={handleDelete}
                             disabled={remove.isPending}
                         >
+                            <Trash2 size={15} aria-hidden="true" />
                             {remove.isPending ? 'Deleting...' : 'Delete'}
                         </button>
-                    </div>
+                    </header>
 
-                    {(move.isError || remove.isError) && (
-                        <p className={styles.error}>
-                            {(move.error ?? remove.error)?.message}
-                        </p>
-                    )}
+                    {remove.isError && <p className={styles.error}>{remove.error.message}</p>}
 
                     {doc.status === 'Failed' && doc.errorMessage && (
                         <p className={styles.error}>{doc.errorMessage}</p>
@@ -157,7 +134,7 @@ function DocumentPage() {
                                 Processing this letter. The summary will appear here shortly.
                             </p>
                         ) : doc.summary ? (
-                            <p className={styles.summary}>{doc.summary}</p>
+                            <Markdown className={styles.summary}>{doc.summary}</Markdown>
                         ) : (
                             <p className={styles.hint}>
                                 No summary yet. Generate one with the configured AI provider.
@@ -210,7 +187,9 @@ function DocumentPage() {
                                     key={message.id}
                                     className={message.role === 'user' ? styles.userMessage : styles.assistantMessage}
                                 >
-                                    {message.content}
+                                    {message.role === 'user'
+                                        ? message.content
+                                        : <Markdown>{message.content}</Markdown>}
                                 </div>
                             ))}
 

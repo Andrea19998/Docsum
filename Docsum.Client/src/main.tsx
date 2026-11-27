@@ -3,7 +3,7 @@ import './index.css';
 import App from './App.tsx';
 import { RouterProvider, createBrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LoginPage, RegisterPage, LibraryHomePage, DocumentPage, ErrorPage } from "./Pages";
+import { LoginPage, RegisterPage, LibraryHomePage, ErrorPage } from "./Pages";
 import ProtectedRoute from './auth/ProtectedRoute';
 import LibraryLayout from './layout/LibraryLayout.tsx';
 
@@ -23,7 +23,13 @@ const router = createBrowserRouter([
                         element: <LibraryLayout />,
                         children: [
                             { index: true, element: <LibraryHomePage /> },
-                            { path: 'documents/:id', element: <DocumentPage /> },
+                            {
+                                // Markdown rendering is only needed here, so keep it out of the main bundle.
+                                path: 'documents/:id',
+                                lazy: async () => ({
+                                    Component: (await import('./Pages/DocumentPage.tsx')).default,
+                                }),
+                            },
                         ],
                     },
                 ],

@@ -9,6 +9,7 @@ import {
     summarizeDocument,
     uploadDocument,
 } from './api.ts';
+import type { DocumentDetail, DocumentListItem } from './types.ts';
 
 const documentsKey = ['documents'] as const;
 
@@ -51,13 +52,45 @@ export function useUploadDocument() {
     });
 }
 
+type MoveVariables = { id: number; folderId: number | null };
+type MoveSnapshot = { list?: DocumentListItem[]; detail?: DocumentDetail };
+
+/** Moves are applied to the cache immediately so drag & drop feels instant; errors roll back. */
 export function useMoveDocument() {
     const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: ({ id, folderId }: { id: number; folderId: number | null }) =>
-            moveDocument(id, folderId),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: documentsKey }),
+    return useMutation<DocumentListItem, Error, MoveVariables, MoveSnapshot>({
+        mutationFn: ({ id, folderId }) => moveDocument(id, folderId),
+        onMutate: async ({ id, folderId }) => {
+            const detailKey = ['documents', id];
+            await Promise.all([
+                queryClient.cancelQueries({ queryKey: documentsKey, exact: true }),
+                queryClient.cancelQueries({ queryKey: detailKey, exact: true }),
+            ]);
+
+            const snapshot: MoveSnapshot = {
+                list: queryClient.getQueryData<DocumentListItem[]>(documentsKey),
+                detail: queryClient.getQueryData<DocumentDetail>(detailKey),
+            };
+
+            if (snapshot.list) {
+                queryClient.setQueryData<DocumentListItem[]>(documentsKey, snapshot.list.map(
+                    (doc) => (doc.id === id ? { ...doc, folderId } : doc)));
+            }
+            if (snapshot.detail) {
+                queryClient.setQueryData<DocumentDetail>(detailKey, { ...snapshot.detail, folderId });
+            }
+
+            return snapshot;
+        },
+        onError: (_error, { id }, snapshot) => {
+            if (snapshot?.list) queryClient.setQueryData(documentsKey, snapshot.list);
+            if (snapshot?.detail) queryClient.setQueryData(['documents', id], snapshot.detail);
+        },
+        onSettled: (_data, _error, { id }) => {
+            queryClient.invalidateQueries({ queryKey: documentsKey, exact: true });
+            queryClient.invalidateQueries({ queryKey: ['documents', id], exact: true });
+        },
     });
 }
 
