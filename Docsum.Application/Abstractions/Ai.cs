@@ -11,9 +11,21 @@ public interface IChatCompletion
         string systemPrompt, IReadOnlyList<ChatTurn> messages, CancellationToken ct);
 }
 
+/// <summary>Text from the PDF's own text layer; empty for scanned images.</summary>
+public record PdfText(string Text, int PageCount);
+
 public interface IDocumentTextExtractor
 {
-    Task<string> ExtractAsync(Stream pdf, CancellationToken ct);
+    Task<PdfText> ExtractAsync(Stream pdf, CancellationToken ct);
+}
+
+/// <summary>Recognises text in scanned PDFs that have no text layer.</summary>
+public interface IOcrEngine
+{
+    /// <summary>False when OCR is disabled or its tools are not installed.</summary>
+    bool IsAvailable { get; }
+
+    Task<string> RecognizeAsync(Stream pdf, CancellationToken ct);
 }
 
 public interface IDocumentSummarizer

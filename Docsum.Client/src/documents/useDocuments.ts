@@ -6,6 +6,7 @@ import {
     getDocument,
     listDocuments,
     moveDocument,
+    reprocessDocument,
     summarizeDocument,
     uploadDocument,
 } from './api.ts';
@@ -100,6 +101,20 @@ export function useDeleteDocument() {
     return useMutation({
         mutationFn: (id: number) => deleteDocument(id),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: documentsKey }),
+    });
+}
+
+/** Queues a document for processing again (e.g. after OCR was installed). */
+export function useReprocessDocument(id: number) {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: () => reprocessDocument(id),
+        onSuccess: (doc) => {
+            // Status is now Uploaded, so useDocument starts polling until processing finishes.
+            queryClient.setQueryData(['documents', id], doc);
+            queryClient.invalidateQueries({ queryKey: documentsKey, exact: true });
+        },
     });
 }
 

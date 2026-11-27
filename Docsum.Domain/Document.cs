@@ -2,6 +2,9 @@ namespace Docsum.Domain;
 
 public enum DocumentStatus { Uploaded, Processing, Done, Failed }
 
+/// <summary>Where <see cref="Document.ExtractedText"/> came from. OCR text may contain recognition errors.</summary>
+public enum TextSource { PdfText, Ocr }
+
 public class Document
 {
     public int Id { get; set; }
@@ -16,6 +19,7 @@ public class Document
     public long SizeBytes { get; set; }
 
     public string? ExtractedText { get; set; }
+    public TextSource TextSource { get; set; } = TextSource.PdfText;
     public string? Summary { get; set; }
     public DocumentStatus Status { get; set; } = DocumentStatus.Uploaded;
     public string? ErrorMessage { get; set; }

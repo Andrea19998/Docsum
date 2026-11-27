@@ -89,6 +89,9 @@ namespace Docsum.Infrastructure.Migrations
                     b.Property<string>("Summary")
                         .HasColumnType("text");
 
+                    b.Property<int>("TextSource")
+                        .HasColumnType("integer");
+
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 

@@ -64,9 +64,19 @@ public class DocumentsController(DocumentService documents, ChatService chat) : 
         {
             SummarizeError.NotFound => NotFound(),
             SummarizeError.NotReady => BadRequest(new { error = outcome.Message }),
+            SummarizeError.NoText => UnprocessableEntity(new { error = outcome.Message }),
             SummarizeError.AiUnavailable => StatusCode(503, new { error = outcome.Message }),
             _ => StatusCode(502, new { error = outcome.Message })
         };
+    }
+
+    [HttpPost("{id:int}/reprocess")]
+    public async Task<IActionResult> Reprocess(int id, CancellationToken ct)
+    {
+        var result = await documents.ReprocessAsync(UserId, id, ct);
+        if (result is null) return NotFound();
+
+        return result.Success ? Ok(result.Value) : BadRequest(new { error = result.Error });
     }
 
     [HttpGet("{id:int}/chat")]
@@ -86,6 +96,7 @@ public class DocumentsController(DocumentService documents, ChatService chat) : 
         {
             ChatError.NotFound => NotFound(),
             ChatError.Invalid or ChatError.NotReady => BadRequest(new { error = outcome.Message }),
+            ChatError.NoText => UnprocessableEntity(new { error = outcome.Message }),
             ChatError.AiUnavailable => StatusCode(503, new { error = outcome.Message }),
             _ => StatusCode(500, new { error = "Unexpected error." })
         };

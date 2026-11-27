@@ -21,6 +21,7 @@ builder.Services.AddInfrastructure(
 
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<DocumentService>();
+builder.Services.AddScoped<DocumentProcessor>();
 builder.Services.AddScoped<FolderService>();
 builder.Services.AddScoped<ChatService>();
 

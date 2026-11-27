@@ -7,11 +7,11 @@ public record DocumentListItemDto(
 
 public record DocumentDetailDto(
     int Id, string FileName, int? FolderId, DocumentStatus Status, DateTime CreatedAt,
-    string? Summary, string? ErrorMessage);
+    string? Summary, string? ErrorMessage, TextSource TextSource);
 
 public record MoveDocumentRequest(int? FolderId);
 
-public enum SummarizeError { None, NotFound, NotReady, AiUnavailable, Failed }
+public enum SummarizeError { None, NotFound, NotReady, NoText, AiUnavailable, Failed }
 
 public record SummarizeOutcome(SummarizeError Error, string? Message, DocumentDetailDto? Value)
 {
@@ -23,6 +23,8 @@ public record SummarizeOutcome(SummarizeError Error, string? Message, DocumentDe
         new(SummarizeError.NotFound, "Document not found.", null);
     public static SummarizeOutcome NotReady(string message) =>
         new(SummarizeError.NotReady, message, null);
+    public static SummarizeOutcome NoText(string message) =>
+        new(SummarizeError.NoText, message, null);
     public static SummarizeOutcome AiUnavailable(string message) =>
         new(SummarizeError.AiUnavailable, message, null);
     public static SummarizeOutcome Failed(string message) =>

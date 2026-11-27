@@ -6,7 +6,7 @@ namespace Docsum.Infrastructure.Processing;
 
 public class PdfPigTextExtractor : IDocumentTextExtractor
 {
-    public Task<string> ExtractAsync(Stream pdf, CancellationToken ct)
+    public Task<PdfText> ExtractAsync(Stream pdf, CancellationToken ct)
     {
         var sb = new StringBuilder();
 
@@ -17,6 +17,7 @@ public class PdfPigTextExtractor : IDocumentTextExtractor
             sb.AppendLine(page.Text);
         }
 
-        return Task.FromResult(sb.ToString().Trim());
+        // Scanned pages yield no text here; the caller decides whether OCR is needed.
+        return Task.FromResult(new PdfText(sb.ToString().Trim(), document.NumberOfPages));
     }
 }

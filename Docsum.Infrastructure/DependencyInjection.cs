@@ -32,6 +32,8 @@ public static class DependencyInjection
             c => c.Timeout = TimeSpan.FromSeconds(ai.TimeoutSeconds > 0 ? ai.TimeoutSeconds : 120));
 
         services.AddSingleton<IDocumentTextExtractor, PdfPigTextExtractor>();
+        services.Configure<OcrOptions>(configuration.GetSection(OcrOptions.SectionName));
+        services.AddSingleton<IOcrEngine, TesseractOcrEngine>();
         services.AddTransient<IDocumentSummarizer, AiDocumentSummarizer>();
         services.AddHostedService<DocumentProcessingWorker>();
 

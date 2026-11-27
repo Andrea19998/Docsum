@@ -74,10 +74,12 @@ public class DocumentService(
         var document = await documents.GetAsync(userId, documentId, ct);
         if (document is null) return SummarizeOutcome.NotFound();
 
-        if (document.Status != DocumentStatus.Done ||
-            string.IsNullOrWhiteSpace(document.ExtractedText))
-            return SummarizeOutcome.NotReady(
-                "This document is still being processed. Try again shortly.");
+        if (IsInProgress(document))
+            return SummarizeOutcome.NotReady(StillProcessingMessage);
+
+        // Done-but-empty used to be reported as "still processing", which never resolved.
+        if (document.Status != DocumentStatus.Done || string.IsNullOrWhiteSpace(document.ExtractedText))
+            return SummarizeOutcome.NoText(NoTextMessage(document));
 
         if (!summarizer.IsConfigured)
             return SummarizeOutcome.AiUnavailable(
@@ -103,8 +105,39 @@ public class DocumentService(
         return SummarizeOutcome.Ok(ToDetail(document));
     }
 
+    /// <summary>
+    /// Runs processing again from scratch, e.g. after OCR was installed or a temporary failure.
+    /// Returns null when the document does not exist.
+    /// </summary>
+    public async Task<Result<DocumentDetailDto>?> ReprocessAsync(
+        int userId, int documentId, CancellationToken ct)
+    {
+        var document = await documents.GetAsync(userId, documentId, ct);
+        if (document is null) return null;
+
+        if (IsInProgress(document))
+            return Result<DocumentDetailDto>.Fail(StillProcessingMessage);
+
+        document.Status = DocumentStatus.Uploaded;
+        document.ExtractedText = null;
+        document.TextSource = TextSource.PdfText;
+        document.Summary = null;
+        document.ErrorMessage = null;
+        await documents.SaveAsync(document, ct);
+
+        return Result<DocumentDetailDto>.Ok(ToDetail(document));
+    }
+
+    public const string StillProcessingMessage = "This document is still being processed. Try again shortly.";
+
+    internal static bool IsInProgress(Document d) =>
+        d.Status is DocumentStatus.Uploaded or DocumentStatus.Processing;
+
+    internal static string NoTextMessage(Document d) =>
+        d.ErrorMessage ?? "This letter has no readable text, so it cannot be summarised or discussed.";
+
     private static DocumentDetailDto ToDetail(Document d) =>
-        new(d.Id, d.FileName, d.FolderId, d.Status, d.CreatedAt, d.Summary, d.ErrorMessage);
+        new(d.Id, d.FileName, d.FolderId, d.Status, d.CreatedAt, d.Summary, d.ErrorMessage, d.TextSource);
 
     public async Task<Result<DocumentListItemDto>> MoveAsync(
         int userId, int documentId, int? folderId, CancellationToken ct)

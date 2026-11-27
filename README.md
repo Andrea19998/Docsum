@@ -18,7 +18,7 @@ Upload a PDF, get a plain-language summary, and ask questions about what you nee
 - Frontend: React 19, TypeScript, React Router, TanStack Query, Vite
 - Backend: ASP.NET Core (Clean Architecture), EF Core
 - Database: PostgreSQL (Podman)
-- PDF text extraction: PdfPig
+- PDF text extraction: PdfPig, with Tesseract OCR (via poppler's `pdftoppm`) for scanned letters
 - AI: any OpenAI-compatible chat-completions endpoint
 
 ## Architecture
@@ -126,10 +126,35 @@ A hosted worker polls every 3 seconds for new uploads:
 
 1. `Uploaded` → `Processing`
 2. Extract text with PdfPig → `ExtractedText`
-3. If AI is configured, generate a summary → `Summary`
-4. `Done` (or `Failed` with an `ErrorMessage` when the PDF cannot be read)
+3. If the PDF is a scan (fewer than 25 visible characters per page), render the pages at 300 dpi
+   and run Tesseract OCR → `ExtractedText`, `TextSource = Ocr`
+4. If AI is configured, generate a summary → `Summary`
+5. `Done`, or `Failed` with an `ErrorMessage` (unreadable PDF, OCR not installed, no text found)
 
-Scanned PDFs without a text layer are not OCR'd; they end up `Failed`.
+Documents interrupted by a shutdown are re-queued on startup. Failed documents can be retried
+from the document page or with `POST /api/documents/{id}/reprocess`.
+
+### OCR for scanned letters
+
+Scans need Tesseract with German language data, plus poppler-utils to render pages:
+
+```bash
+sudo dnf install tesseract tesseract-langpack-deu poppler-utils          # Fedora
+sudo apt install tesseract-ocr tesseract-ocr-deu poppler-utils           # Debian/Ubuntu
+```
+
+The API logs `OCR available` or the reason it is not on first use. Without OCR, text PDFs still
+work and scans fail with a clear message. OCR runs locally, so scan images never leave the server.
+
+```jsonc
+"Ocr": {
+  "Enabled": true,
+  "Languages": "deu+eng",  // Tesseract codes joined with '+'
+  "Dpi": 300,
+  "MaxPages": 20
+  // optional: "TesseractPath", "PdftoppmPath", "PageTimeoutSeconds" (default 120)
+}
+```
 
 ## API
 
@@ -162,6 +187,7 @@ All document/folder/chat routes require the `auth_token` cookie.
 | `POST` | `/api/documents` | multipart: `file`, optional `folderId` |
 | `PATCH` | `/api/documents/{id}` | `{ folderId }` — move (`null` = root) |
 | `POST` | `/api/documents/{id}/summarize` | regenerate the summary with the configured AI |
+| `POST` | `/api/documents/{id}/reprocess` | run text extraction/OCR and summary again |
 | `DELETE` | `/api/documents/{id}` | removes DB row and stored file |
 
 ### Chat

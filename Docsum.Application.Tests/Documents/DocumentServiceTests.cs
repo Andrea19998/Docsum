@@ -196,6 +196,85 @@ public class DocumentServiceTests
     }
 
     [Fact]
+    public async Task Summarize_DoneButNoText_ReturnsNoText_NotNotReady()
+    {
+        // Regression: scanned PDFs ended up Done with empty text and got "still being processed".
+        _documents.Items.Add(new Document
+        {
+            Id = 12, UserId = _sampleUserId, FileName = "scan.pdf",
+            Status = DocumentStatus.Done, ExtractedText = ""
+        });
+
+        var outcome = await _sut.SummarizeAsync(_sampleUserId, 12, CancellationToken.None);
+
+        Assert.Equal(SummarizeError.NoText, outcome.Error);
+        Assert.DoesNotContain("still being processed", outcome.Message);
+        Assert.Empty(_summarizer.Calls);
+    }
+
+    [Fact]
+    public async Task Summarize_FailedDocument_ReturnsNoText_WithItsErrorMessage()
+    {
+        _documents.Items.Add(new Document
+        {
+            Id = 13, UserId = _sampleUserId, FileName = "scan.pdf",
+            Status = DocumentStatus.Failed, ErrorMessage = DocumentProcessor.OcrUnavailableMessage
+        });
+
+        var outcome = await _sut.SummarizeAsync(_sampleUserId, 13, CancellationToken.None);
+
+        Assert.Equal(SummarizeError.NoText, outcome.Error);
+        Assert.Equal(DocumentProcessor.OcrUnavailableMessage, outcome.Message);
+    }
+
+    [Fact]
+    public async Task Reprocess_FailedDocument_QueuesItAgain_AndClearsResults()
+    {
+        _documents.Items.Add(new Document
+        {
+            Id = 14, UserId = _sampleUserId, FileName = "scan.pdf",
+            Status = DocumentStatus.Failed, ErrorMessage = "boom",
+            ExtractedText = "old", Summary = "old", TextSource = TextSource.Ocr
+        });
+
+        var result = await _sut.ReprocessAsync(_sampleUserId, 14, CancellationToken.None);
+
+        Assert.True(result!.Success);
+        var doc = _documents.Items[0];
+        Assert.Equal(DocumentStatus.Uploaded, doc.Status);
+        Assert.Null(doc.ErrorMessage);
+        Assert.Null(doc.ExtractedText);
+        Assert.Null(doc.Summary);
+        Assert.Equal(TextSource.PdfText, doc.TextSource);
+    }
+
+    [Fact]
+    public async Task Reprocess_WhileProcessing_Fails()
+    {
+        _documents.Items.Add(new Document
+        {
+            Id = 15, UserId = _sampleUserId, FileName = "scan.pdf", Status = DocumentStatus.Processing
+        });
+
+        var result = await _sut.ReprocessAsync(_sampleUserId, 15, CancellationToken.None);
+
+        Assert.False(result!.Success);
+        Assert.Equal(DocumentStatus.Processing, _documents.Items[0].Status);
+    }
+
+    [Fact]
+    public async Task Reprocess_OtherUsersDocument_ReturnsNull()
+    {
+        _documents.Items.Add(new Document
+        {
+            Id = 16, UserId = _otherUserId, FileName = "scan.pdf", Status = DocumentStatus.Failed
+        });
+
+        Assert.Null(await _sut.ReprocessAsync(_sampleUserId, 16, CancellationToken.None));
+        Assert.Equal(DocumentStatus.Failed, _documents.Items[0].Status);
+    }
+
+    [Fact]
     public async Task Summarize_WhenAiNotConfigured_ReturnsAiUnavailable()
     {
         _summarizer.IsConfigured = false;

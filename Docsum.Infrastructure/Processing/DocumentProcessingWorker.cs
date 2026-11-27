@@ -1,4 +1,4 @@
-using Docsum.Application.Abstractions;
+using Docsum.Application.Documents;
 using Docsum.Domain;
 using Docsum.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Docsum.Infrastructure.Processing;
 
 /// <summary>
-/// Extracts text (and, when configured, a summary) for newly uploaded documents.
+/// Picks up newly uploaded documents and hands them to <see cref="DocumentProcessor"/>.
 /// Polling keeps uploads fast and survives restarts; a queue can replace it later.
 /// </summary>
 public class DocumentProcessingWorker(
@@ -20,6 +20,8 @@ public class DocumentProcessingWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await ResumeInterruptedAsync(stoppingToken);
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -46,6 +48,29 @@ public class DocumentProcessingWorker(
         }
     }
 
+    /// <summary>
+    /// A shutdown during processing (OCR can take a while) leaves documents in Processing,
+    /// which nothing would ever pick up again. Queue them once more on startup.
+    /// </summary>
+    private async Task ResumeInterruptedAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var resumed = await db.Documents
+                .Where(d => d.Status == DocumentStatus.Processing)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, DocumentStatus.Uploaded), ct);
+
+            if (resumed > 0)
+                logger.LogInformation("Re-queued {Count} document(s) interrupted during processing", resumed);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Could not re-queue interrupted documents");
+        }
+    }
+
     private async Task ProcessPendingAsync(CancellationToken ct)
     {
         using var scope = scopeFactory.CreateScope();
@@ -59,44 +84,24 @@ public class DocumentProcessingWorker(
 
         if (pending.Count == 0) return;
 
-        var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
-        var extractor = scope.ServiceProvider.GetRequiredService<IDocumentTextExtractor>();
-        var summarizer = scope.ServiceProvider.GetRequiredService<IDocumentSummarizer>();
+        var processor = scope.ServiceProvider.GetRequiredService<DocumentProcessor>();
 
         foreach (var document in pending)
         {
             document.Status = DocumentStatus.Processing;
             await db.SaveChangesAsync(ct);
 
-            try
-            {
-                await using var stream = await storage.OpenReadAsync(document.StoredFileName, ct);
-                if (stream is null)
-                    throw new FileNotFoundException("Stored PDF is missing.");
+            var report = await processor.ProcessAsync(document, ct);
 
-                var text = await extractor.ExtractAsync(stream, ct);
-                document.ExtractedText = text;
+            if (report.Status == DocumentStatus.Failed)
+                logger.LogWarning(report.Error, "Processing failed for document {Id}: {Message}",
+                    document.Id, document.ErrorMessage);
+            else if (document.TextSource == TextSource.Ocr)
+                logger.LogInformation("Document {Id} read with OCR ({Chars} characters)",
+                    document.Id, document.ExtractedText?.Length ?? 0);
 
-                try
-                {
-                    document.Summary = await summarizer.SummarizeAsync(text, ct);
-                }
-                catch (Exception ex)
-                {
-                    // Extraction succeeded; a summary failure (quota, network) must not fail the document.
-                    logger.LogWarning(ex, "Summary generation failed for document {Id}", document.Id);
-                }
-
-                document.Status = DocumentStatus.Done;
-                document.ErrorMessage = null;
-            }
-            catch (Exception ex)
-            {
-                document.Status = DocumentStatus.Failed;
-                document.ErrorMessage =
-                    "Could not read this PDF. It may be scanned, encrypted, or corrupted.";
-                logger.LogWarning(ex, "Text extraction failed for document {Id}", document.Id);
-            }
+            if (report.SummaryError is not null)
+                logger.LogWarning(report.SummaryError, "Summary generation failed for document {Id}", document.Id);
 
             await db.SaveChangesAsync(ct);
         }

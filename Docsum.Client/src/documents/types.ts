@@ -8,9 +8,13 @@ export type DocumentListItem = {
     createdAt: string;
 };
 
+/** "Ocr" means the text was recognised from a scan and may contain errors. */
+export type TextSource = 'PdfText' | 'Ocr';
+
 export type DocumentDetail = DocumentListItem & {
     summary: string | null;
     errorMessage: string | null;
+    textSource: TextSource;
 };
 
 export type ChatRole = 'user' | 'assistant';

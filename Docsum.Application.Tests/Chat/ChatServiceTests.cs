@@ -89,6 +89,40 @@ public class ChatServiceTests
     }
 
     [Fact]
+    public async Task Ask_DoneButNoText_ReturnsNoText()
+    {
+        var doc = AddDocument();
+        doc.ExtractedText = "";
+
+        var outcome = await _sut.AskAsync(
+            UserId, doc.Id, new AskRequest("Question?"), CancellationToken.None);
+
+        Assert.Equal(ChatError.NoText, outcome.Error);
+        Assert.Empty(_completion.Calls);
+    }
+
+    [Fact]
+    public async Task Ask_OcrDocument_WarnsModelAboutRecognitionErrors()
+    {
+        var doc = AddDocument();
+        doc.TextSource = TextSource.Ocr;
+
+        await _sut.AskAsync(UserId, doc.Id, new AskRequest("Deadline?"), CancellationToken.None);
+
+        Assert.Contains("OCR", Assert.Single(_completion.Calls).SystemPrompt);
+    }
+
+    [Fact]
+    public async Task Ask_TextPdf_DoesNotMentionOcr()
+    {
+        var doc = AddDocument();
+
+        await _sut.AskAsync(UserId, doc.Id, new AskRequest("Deadline?"), CancellationToken.None);
+
+        Assert.DoesNotContain("OCR", Assert.Single(_completion.Calls).SystemPrompt);
+    }
+
+    [Fact]
     public async Task Ask_EmptyQuestion_ReturnsInvalid()
     {
         var doc = AddDocument();

@@ -31,6 +31,9 @@ export const deleteDocument = (id: number) =>
 export const summarizeDocument = (id: number) =>
     api<DocumentDetail>(`/api/documents/${id}/summarize`, { method: 'POST' });
 
+export const reprocessDocument = (id: number) =>
+    api<DocumentDetail>(`/api/documents/${id}/reprocess`, { method: 'POST' });
+
 export const getChatHistory = (id: number) =>
     api<ChatMessage[]>(`/api/documents/${id}/chat`);
 

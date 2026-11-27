@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Trash2 } from 'lucide-react';
+import { RotateCcw, ScanText, Trash2 } from 'lucide-react';
 import Markdown from '../components/Markdown.tsx';
 import StatusBadge from '../documents/StatusBadge.tsx';
 import {
@@ -8,6 +8,7 @@ import {
     useChatHistory,
     useDeleteDocument,
     useDocument,
+    useReprocessDocument,
     useSummarizeDocument,
 } from '../documents/useDocuments.ts';
 import MoveToFolder from '../library/MoveToFolder.tsx';
@@ -29,6 +30,7 @@ function DocumentPage() {
     const history = useChatHistory(id);
     const ask = useAskDocument(id);
     const resummarize = useSummarizeDocument(id);
+    const reprocess = useReprocessDocument(id);
 
     const [question, setQuestion] = useState('');
 
@@ -109,8 +111,28 @@ function DocumentPage() {
 
                     {remove.isError && <p className={styles.error}>{remove.error.message}</p>}
 
-                    {doc.status === 'Failed' && doc.errorMessage && (
-                        <p className={styles.error}>{doc.errorMessage}</p>
+                    {doc.status === 'Failed' && (
+                        <div className={styles.failure}>
+                            <p>{doc.errorMessage ?? 'This document could not be processed.'}</p>
+                            <button
+                                type="button"
+                                className={styles.retryButton}
+                                disabled={reprocess.isPending}
+                                onClick={() => reprocess.mutate()}
+                            >
+                                <RotateCcw size={14} aria-hidden="true" />
+                                {reprocess.isPending ? 'Queuing...' : 'Try again'}
+                            </button>
+                        </div>
+                    )}
+                    {reprocess.isError && <p className={styles.error}>{reprocess.error.message}</p>}
+
+                    {doc.status === 'Done' && doc.textSource === 'Ocr' && (
+                        <p className={styles.ocrNote}>
+                            <ScanText size={15} aria-hidden="true" />
+                            Text recognised from a scan. Names, amounts and dates may occasionally be misread,
+                            so check them against the letter.
+                        </p>
                     )}
 
                     <section className={`${styles.card} ${styles.summaryCard}`}>
@@ -137,7 +159,9 @@ function DocumentPage() {
                             <Markdown className={styles.summary}>{doc.summary}</Markdown>
                         ) : (
                             <p className={styles.hint}>
-                                No summary yet. Generate one with the configured AI provider.
+                                {doc.status === 'Failed'
+                                    ? 'No summary: the text of this letter could not be read.'
+                                    : 'No summary yet. Generate one with the configured AI provider.'}
                             </p>
                         )}
                         {resummarize.isError && (
@@ -215,7 +239,9 @@ function DocumentPage() {
                                 maxLength={2000}
                                 placeholder={canChat
                                     ? 'Ask about deadlines, amounts, or what to do next...'
-                                    : 'Waiting for the document to be processed...'}
+                                    : doc.status === 'Failed'
+                                        ? 'Chat is unavailable: this letter has no readable text.'
+                                        : 'Waiting for the document to be processed...'}
                                 disabled={!canChat || ask.isPending}
                                 onChange={(e) => setQuestion(e.target.value)}
                                 onKeyDown={(e) => {
