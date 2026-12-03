@@ -215,7 +215,6 @@
     }
 }
 
-/* Same reveal-on-hover behaviour as the folder ⋯ button. */
 .docMenu {
     opacity: 0;
     transition: opacity 0.15s ease;

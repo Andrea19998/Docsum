@@ -8,7 +8,6 @@ import styles from './MoveToFolder.module.css';
 
 type Props = {
     document: { id: number; fileName: string; folderId: number | null };
-    /** "icon": a ⋯ button for list rows. "chip": shows the current folder, for the document page. */
     variant: 'icon' | 'chip';
     className?: string;
 };

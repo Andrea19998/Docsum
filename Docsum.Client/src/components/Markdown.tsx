@@ -7,7 +7,6 @@ type Props = {
     className?: string;
 };
 
-// AI output is untrusted: react-markdown never renders raw HTML, and links open outside the app.
 const components: Components = {
     a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
 };

@@ -17,10 +17,6 @@ export type LibraryContext = {
     setSelectedFolderId: (id: number | null) => void;
 };
 
-/**
- * The shell covers the whole viewport, so this catches every file drop that misses a target
- * (real targets stop propagation). Without it the browser opens the PDF and leaves the app.
- */
 function blockStrayFileDrop(e: DragEvent) {
     if (!isFileDrag(e)) return;
     e.preventDefault();
@@ -42,7 +38,6 @@ function LibraryLayout() {
 
     const { actions, toast, dismissToast } = useLibraryActionsState(folders);
 
-    // A folder may disappear after delete (or in another tab); derive the safe value in render.
     const activeFolderId = selectedFolderId !== null
         && folders.some((f) => f.id === selectedFolderId)
         ? selectedFolderId

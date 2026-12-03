@@ -13,7 +13,7 @@ export const getDocument = (id: number) =>
 
 export const uploadDocument = (file: File, folderId: number | null) => {
     const body = new FormData();
-    body.append('file', file); // must match DocumentsController.Upload(IFormFile file)
+    body.append('file', file);
     if (folderId !== null) body.append('folderId', String(folderId));
     return api<DocumentListItem>('/api/documents', { method: 'POST', body });
 };

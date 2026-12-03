@@ -19,7 +19,6 @@ export function useDocuments() {
         queryKey: documentsKey,
         queryFn: listDocuments,
         retry: false,
-        // Keep the sidebar in sync while documents are being processed.
         refetchInterval: (query) => {
             const docs = query.state.data;
             if (!docs) return false;
@@ -56,7 +55,6 @@ export function useUploadDocument() {
 type MoveVariables = { id: number; folderId: number | null };
 type MoveSnapshot = { list?: DocumentListItem[]; detail?: DocumentDetail };
 
-/** Moves are applied to the cache immediately so drag & drop feels instant; errors roll back. */
 export function useMoveDocument() {
     const queryClient = useQueryClient();
 

@@ -3,23 +3,15 @@ import { draggedDocumentId, isDocumentDrag, isFileDrag } from './dnd.ts';
 import { useLibraryActions } from './libraryActions.ts';
 
 type Options = {
-    /** Target folder; null is the library root ("All documents"). */
     folderId: number | null;
     accept?: { documents?: boolean; files?: boolean };
-    /** Called after hovering for a moment, e.g. to expand a collapsed folder. */
     onLinger?: () => void;
 };
 
 const LINGER_MS = 700;
-
-/**
- * Makes an element accept dragged documents (move) and/or PDFs from the desktop (upload).
- * Spread `dropProps` on the element and use `isOver` for highlighting.
- */
 export function useDropTarget({ folderId, accept = { documents: true, files: true }, onLinger }: Options) {
     const { moveDocument, uploadFiles } = useLibraryActions();
     const [isOver, setIsOver] = useState(false);
-    // dragenter/dragleave also fire for child elements, so count them.
     const depth = useRef(0);
     const lingerTimer = useRef<number | undefined>(undefined);
 

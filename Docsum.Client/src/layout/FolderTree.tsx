@@ -296,7 +296,6 @@ export default function FolderTree({
     );
 }
 
-/** A folder row that accepts dragged documents and PDFs; expands itself when hovered during a drag. */
 function FolderDropRow({
     folderId,
     style,

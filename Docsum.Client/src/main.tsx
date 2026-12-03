@@ -24,7 +24,6 @@ const router = createBrowserRouter([
                         children: [
                             { index: true, element: <LibraryHomePage /> },
                             {
-                                // Markdown rendering is only needed here, so keep it out of the main bundle.
                                 path: 'documents/:id',
                                 lazy: async () => ({
                                     Component: (await import('./Pages/DocumentPage.tsx')).default,

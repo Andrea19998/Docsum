@@ -5,7 +5,7 @@ export type CurrentUser = { email: string };
 
 async function fetchMe(): Promise<CurrentUser | null> {
     const res = await fetch('/api/auth/me');
-    if (res.status === 401) return null;          // not logged in, not an error
+    if (res.status === 401) return null;
     if (!res.ok) throw new Error('Server error');
     return res.json();
 }

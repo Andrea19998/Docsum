@@ -151,7 +151,6 @@
     line-height: 1.45;
 }
 
-/* Touch screens have no HTML drag & drop; the ⋯ "Move to" menu covers moving there. */
 @media (hover: none) {
     .dndHint,
     .uploadHint {
@@ -274,7 +273,6 @@
     }
 }
 
-/* Last, so it wins over .selected while something is dragged over the row. */
 .allRow.dropOver {
     outline: 2px dashed var(--accent-bright);
     outline-offset: -2px;

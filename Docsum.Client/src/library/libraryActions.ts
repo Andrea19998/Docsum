@@ -27,7 +27,6 @@ const isPdf = (file: File) =>
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-/** Owns move/upload behaviour and its feedback; LibraryLayout provides it to the whole library. */
 export function useLibraryActionsState(folders: Folder[]) {
     const queryClient = useQueryClient();
     const move = useMoveDocument();

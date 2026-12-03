@@ -3,7 +3,6 @@ import { Upload } from 'lucide-react';
 import { useLibraryActions } from '../library/libraryActions.ts';
 import styles from './UploadButton.module.css';
 
-/** Opens the file picker; validation and feedback live in the shared library actions. */
 export default function UploadButton({ folderId }: { folderId: number | null }) {
     const { uploadFiles, isUploading } = useLibraryActions();
     const input = useRef<HTMLInputElement>(null);

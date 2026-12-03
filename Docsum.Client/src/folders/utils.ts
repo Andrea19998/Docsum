@@ -1,6 +1,5 @@
 import type { Folder, FolderNode } from './types.ts';
 
-/** Root-to-folder chain, used for breadcrumbs. */
 export function getFolderPath(folders: Folder[], id: number): Folder[] {
     const byId = new Map(folders.map((f) => [f.id, f]));
     const path: Folder[] = [];
