@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState, type DragEvent } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { Files, Folder as FolderIcon, Menu } from 'lucide-react';
 import { useAuth, useLogout } from '../auth/useAuth.ts';
 import { useDocuments } from '../documents/useDocuments.ts';
 import { useFolders } from '../folders/useFolders.ts';
+import Toast from '../components/Toast.tsx';
 import { isFileDrag } from '../library/dnd.ts';
 import { LibraryActionsContext, useLibraryActionsState } from '../library/libraryActions.ts';
-import Toast from '../library/Toast.tsx';
 import { useDropTarget } from '../library/useDropTarget.ts';
 import FolderTree from './FolderTree.tsx';
 import UploadButton from './UploadButton.tsx';
@@ -17,21 +17,14 @@ export type LibraryContext = {
     setSelectedFolderId: (id: number | null) => void;
 };
 
-// A PDF dropped next to a target would otherwise make the browser open it and leave the app.
-function usePreventStrayFileDrops() {
-    useEffect(() => {
-        const block = (e: DragEvent) => {
-            if (!isFileDrag(e)) return;
-            e.preventDefault();
-            if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
-        };
-        window.addEventListener('dragover', block);
-        window.addEventListener('drop', block);
-        return () => {
-            window.removeEventListener('dragover', block);
-            window.removeEventListener('drop', block);
-        };
-    }, []);
+/**
+ * The shell covers the whole viewport, so this catches every file drop that misses a target
+ * (real targets stop propagation). Without it the browser opens the PDF and leaves the app.
+ */
+function blockStrayFileDrop(e: DragEvent) {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'none';
 }
 
 function LibraryLayout() {
@@ -48,9 +41,8 @@ function LibraryLayout() {
     const documents = documentsQuery.data ?? [];
 
     const { actions, toast, dismissToast } = useLibraryActionsState(folders);
-    usePreventStrayFileDrops();
 
-    // A folder may disappear after a delete (or in another tab); derive the safe value in render.
+    // A folder may disappear after delete (or in another tab); derive the safe value in render.
     const activeFolderId = selectedFolderId !== null
         && folders.some((f) => f.id === selectedFolderId)
         ? selectedFolderId
@@ -65,7 +57,7 @@ function LibraryLayout() {
 
     return (
         <LibraryActionsContext.Provider value={actions}>
-            <div className={styles.shell}>
+            <div className={styles.shell} onDragOver={blockStrayFileDrop} onDrop={blockStrayFileDrop}>
                 <header className={styles.header}>
                     <button
                         type="button"

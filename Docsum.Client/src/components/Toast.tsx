@@ -1,10 +1,16 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
-import type { ToastMessage } from './libraryActions.ts';
 import styles from './Toast.module.css';
 
+export type ToastMessage = {
+    id: number;
+    tone: 'info' | 'success' | 'error';
+    text: string;
+    action?: { label: string; run: () => void };
+};
+
 const DURATION_MS: Record<ToastMessage['tone'], number | null> = {
-    info: null, // progress messages stay until replaced
+    info: null,
     success: 6000,
     error: 10000,
 };

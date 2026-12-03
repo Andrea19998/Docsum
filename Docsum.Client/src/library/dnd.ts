@@ -10,11 +10,9 @@ export function startDocumentDrag(e: DragEvent, document: { id: number; fileName
 }
 
 // During dragover only the types are readable, not the data itself.
-export const isDocumentDrag = (e: DragEvent | globalThis.DragEvent) =>
-    e.dataTransfer?.types.includes(DOCUMENT_TYPE) ?? false;
+export const isDocumentDrag = (e: DragEvent) => e.dataTransfer.types.includes(DOCUMENT_TYPE);
 
-export const isFileDrag = (e: DragEvent | globalThis.DragEvent) =>
-    e.dataTransfer?.types.includes('Files') ?? false;
+export const isFileDrag = (e: DragEvent) => e.dataTransfer.types.includes('Files');
 
 export function draggedDocumentId(e: DragEvent): number | null {
     const id = Number(e.dataTransfer.getData(DOCUMENT_TYPE));

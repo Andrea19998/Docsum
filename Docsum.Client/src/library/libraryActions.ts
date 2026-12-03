@@ -1,17 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import type { ToastMessage } from '../components/Toast.tsx';
 import type { DocumentListItem } from '../documents/types.ts';
 import { useMoveDocument, useUploadDocument } from '../documents/useDocuments.ts';
 import type { Folder } from '../folders/types.ts';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-
-export type ToastMessage = {
-    id: number;
-    tone: 'info' | 'success' | 'error';
-    text: string;
-    action?: { label: string; run: () => void };
-};
 
 export type LibraryActions = {
     moveDocument: (id: number, folderId: number | null) => void;
