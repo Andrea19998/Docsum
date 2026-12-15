@@ -8,7 +8,8 @@ export default defineConfig({
       proxy: {
         '/api': {
           target: 'http://localhost:5119',
-          changeOrigin: true,
+          // Keep the browser's Host (localhost:5173): the API builds Google's redirect URL from it.
+          changeOrigin: false,
           secure: false,
         },
       },

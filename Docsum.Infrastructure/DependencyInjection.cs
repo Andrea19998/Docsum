@@ -1,5 +1,6 @@
 using Docsum.Application.Abstractions;
 using Docsum.Infrastructure.Ai;
+using Docsum.Infrastructure.Email;
 using Docsum.Infrastructure.Persistence;
 using Docsum.Infrastructure.Processing;
 using Docsum.Infrastructure.Security;
@@ -21,6 +22,8 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+        services.AddSingleton<IEmailVerificationTokens, DataProtectionEmailTokens>();
+        services.AddSingleton<IEmailSender, LoggingEmailSender>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IFolderRepository, FolderRepository>();
         services.AddScoped<IChatMessageRepository, ChatMessageRepository>();

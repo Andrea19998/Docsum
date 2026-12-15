@@ -4,6 +4,8 @@ using Docsum.Application.Chat;
 using Docsum.Application.Documents;
 using Docsum.Application.Folders;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Docsum.Server.Auth;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,12 +22,14 @@ builder.Services.AddInfrastructure(
     builder.Configuration.GetConnectionString("Default")!, storagePath, builder.Configuration);
 
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddSingleton(new AuthOptions(
+    builder.Configuration["Auth:PublicBaseUrl"] ?? "http://localhost:5173"));
 builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<DocumentProcessor>();
 builder.Services.AddScoped<FolderService>();
 builder.Services.AddScoped<ChatService>();
 
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
         options.Cookie.Name = "auth_token";
@@ -39,6 +43,20 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.SameSite = SameSiteMode.Lax;
     });
 
+authentication.AddGoogleIfConfigured(builder.Configuration, builder.Environment);
+
+// Slows down password guessing and email spamming. Partitioned per client IP.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (ctx, ct) => new ValueTask(ctx.HttpContext.Response.WriteAsJsonAsync(
+        new { error = "Too many attempts. Please wait a minute and try again." }, ct));
+
+    options.AddPolicy(AuthRateLimits.Policy, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -50,6 +68,8 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
+
+app.UseRateLimiter();
 
 app.UseAuthorization();
 

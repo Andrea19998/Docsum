@@ -5,7 +5,7 @@ Upload a PDF, get a plain-language summary, and ask questions about what you nee
 
 ## Features
 
-- **Cookie-based authentication** (BCrypt password hashing, HttpOnly cookie)
+- **Authentication** — email + password with email confirmation, or "Continue with Google"; HttpOnly session cookie, rate-limited auth endpoints
 - **Nested folders** — organise letters in a folder tree
 - **PDF upload** — validated by magic bytes, 10 MB limit, stored under server-generated names
 - **Background processing** — text extraction on upload, status transitions (`Uploaded → Processing → Done/Failed`)
@@ -120,6 +120,38 @@ that were processed earlier.
 > answers are generated. These are often sensitive tax/insurance documents. Use a
 > provider with appropriate data-processing terms, or a self-hosted model.
 
+## Sign-in and accounts
+
+- **Passwords:** 15–64 characters, no composition rules (NIST SP 800-63B). Hashed with BCrypt;
+  input over BCrypt's 72-byte limit is rejected rather than silently truncated.
+- **Email confirmation:** new password accounts must open a signed link (24 h, single use) before
+  signing in. Registering an address that already has an account gives the same answer and emails
+  the owner instead, so the form can't be used to discover who has an account.
+- **Rate limit:** 10 auth requests per minute per IP (`429` after that).
+- **Emails in development:** no mail server is wired up yet. `LoggingEmailSender` writes each email,
+  including the confirmation link, to the API log (`EMAIL (not sent, dev mode)`). Replace it with a
+  real `IEmailSender` (SMTP or a mail API) before inviting real users.
+- **Links in emails** point at `Auth:PublicBaseUrl` (default `http://localhost:5173`).
+
+### Continue with Google (optional)
+
+The button only appears once credentials are configured.
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an
+   **OAuth client ID** of type *Web application*.
+2. Add the authorised redirect URI `http://localhost:5173/api/auth/external/google/signin`
+   (it goes through the Vite proxy, so cookies land on the app's origin).
+3. Store the credentials as user secrets:
+
+```bash
+dotnet user-secrets set "Authentication:Google:ClientId"     "....apps.googleusercontent.com" --project Docsum.Server
+dotnet user-secrets set "Authentication:Google:ClientSecret" "GOCSPX-..."                     --project Docsum.Server
+```
+
+Users are matched by Google's account id, not by email. A Google sign-in links to an existing
+account only when Google reports the email as verified; if that account was never confirmed, its
+password is removed (whoever registered it never proved they own the address).
+
 ## Processing pipeline
 
 A hosted worker polls every 3 seconds for new uploads:
@@ -164,8 +196,12 @@ All document/folder/chat routes require the `auth_token` cookie.
 
 | Method | Route | Description |
 |---|---|---|
-| `POST` | `/api/auth/register` | `{ email, password }` |
-| `POST` | `/api/auth/login` | `{ email, password }`, sets cookie |
+| `POST` | `/api/auth/register` | `{ email, password }` → `202`, sends confirmation email |
+| `POST` | `/api/auth/verify-email` | `{ token }`, sets cookie (`409` if already confirmed) |
+| `POST` | `/api/auth/resend-verification` | `{ email }` → always `202` |
+| `POST` | `/api/auth/login` | `{ email, password }`, sets cookie (`403` until email is confirmed) |
+| `GET` | `/api/auth/providers` | `{ google }`: which external sign-ins are configured |
+| `GET` | `/api/auth/external/google` | browser navigation: starts Google sign-in |
 | `POST` | `/api/auth/logout` | clears cookie |
 | `GET` | `/api/auth/me` | current user |
 

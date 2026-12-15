@@ -1,82 +1,70 @@
-import { useMutation } from '@tanstack/react-query';
+import { Check } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import styles from './LoginPage.module.css';
-
-type LoginPageProps = {
-    email: string;
-    password: string;
-};
+import { Link, Navigate } from 'react-router-dom';
+import AuthLayout from '../auth/AuthLayout.tsx';
+import CheckInbox from '../auth/CheckInbox.tsx';
+import EmailField from '../auth/EmailField.tsx';
+import GoogleSignIn from '../auth/GoogleSignIn.tsx';
+import PasswordField from '../auth/PasswordField.tsx';
+import TermsNote from '../auth/TermsNote.tsx';
+import styles from '../auth/Auth.module.css';
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, useAuth, useRegister } from '../auth/useAuth.ts';
 
 function RegisterPage() {
-    const navigate = useNavigate();
+    const { user } = useAuth();
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const register = useRegister();
 
-    const [email, setEmail] = useState<string>('');
-    const [password, setPassword] = useState<string>('');
+    if (user) return <Navigate to="/" replace />;
+    if (register.isSuccess) return <CheckInbox email={email.trim()} />;
 
-    const loginUser = async (data: LoginPageProps) => {
-        const res = await fetch('/api/auth/register', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(data),
-        });
+    const longEnough = password.length >= MIN_PASSWORD_LENGTH;
+    const remaining = MIN_PASSWORD_LENGTH - password.length;
 
-        if (!res.ok) {
-            throw new Error('Невірний email або пароль');
-        }
-
-        return res.json();
-    };
-
-    const mutation = useMutation({
-        mutationFn: loginUser,
-        onSuccess: (data) => {
-            if (data?.token) {
-                localStorage.setItem('token', data.token);
-            }
-            navigate('/');
-        },
-    });
-
-    const handleSubmit: React.SubmitEventHandler<HTMLFormElement> = (e) => {
+    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        mutation.mutate({ email, password });
+        if (!longEnough) return;
+        register.mutate({ email, password });
     };
 
     return (
-        <div className={styles.loginPage}>
+        <AuthLayout
+            title="Create your account"
+            subtitle="Upload documents and get AI summaries."
+            footer={<>Already have an account? <Link to="/login">Sign in</Link></>}
+        >
+            <GoogleSignIn />
+
             <form className={styles.form} onSubmit={handleSubmit}>
-                <h2 className={styles.title}>Welcome Back</h2>
+                {register.isError && <div className={styles.error} role="alert">{register.error.message}</div>}
 
-                {mutation.isError && (
-                    <div className={styles.error}>
-                        {mutation.error.message}
-                    </div>
-                )}
-
-                <input
-                    className={styles.input}
-                    type="email"
-                    placeholder="Email"
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    required
-                />
-                <input
-                    className={styles.input}
-                    type="password"
-                    placeholder="Password"
+                <EmailField value={email} onChange={setEmail} autoFocus />
+                <PasswordField
+                    label="Password"
                     value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    required
+                    onChange={setPassword}
+                    autoComplete="new-password"
+                    maxLength={MAX_PASSWORD_LENGTH}
+                    hint={
+                        <span className={longEnough ? `${styles.hint} ${styles.hintMet}` : styles.hint}>
+                            {longEnough && <Check size={14} aria-hidden="true" />}
+                            {longEnough
+                                ? 'Long enough'
+                                : password.length === 0
+                                    ? `At least ${MIN_PASSWORD_LENGTH} characters. A short sentence works well.`
+                                    : `${remaining} more character${remaining === 1 ? '' : 's'}`}
+                        </span>
+                    }
                 />
-                <button className={styles.button} type="submit" disabled={mutation.isPending}>
-                    {mutation.isPending ? 'Registration...' : 'Register'}
+
+                <button className={styles.button} type="submit" disabled={!longEnough || register.isPending}>
+                    {register.isPending ? 'Creating account…' : 'Create account'}
                 </button>
             </form>
-        </div>
+
+            <TermsNote />
+        </AuthLayout>
     );
 }
 

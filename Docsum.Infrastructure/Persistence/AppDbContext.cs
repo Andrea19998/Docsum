@@ -6,6 +6,7 @@ namespace Docsum.Infrastructure.Persistence;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Folder> Folders => Set<Folder>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
@@ -16,6 +17,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.HasIndex(u => u.Email).IsUnique();
             e.Property(u => u.Email).HasMaxLength(255);
+        });
+
+        modelBuilder.Entity<ExternalLogin>(e =>
+        {
+            e.HasOne(l => l.User).WithMany().HasForeignKey(l => l.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // One provider identity can belong to exactly one Docsum user.
+            e.HasIndex(l => new { l.Provider, l.ProviderKey }).IsUnique();
+            e.HasIndex(l => l.UserId);
+            e.Property(l => l.Provider).HasMaxLength(32);
+            e.Property(l => l.ProviderKey).HasMaxLength(255);
         });
 
         modelBuilder.Entity<Folder>(e =>

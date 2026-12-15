@@ -3,7 +3,7 @@ import './index.css';
 import App from './App.tsx';
 import { RouterProvider, createBrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LoginPage, RegisterPage, LibraryHomePage, ErrorPage } from "./Pages";
+import { LoginPage, RegisterPage, VerifyEmailPage, LibraryHomePage, ErrorPage, LegalPage } from "./Pages";
 import ProtectedRoute from './auth/ProtectedRoute';
 import LibraryLayout from './layout/LibraryLayout.tsx';
 
@@ -16,6 +16,9 @@ const router = createBrowserRouter([
         children: [
             { path: 'login', element: <LoginPage /> },
             { path: 'register', element: <RegisterPage /> },
+            { path: 'verify-email', element: <VerifyEmailPage /> },
+            { path: 'terms', element: <LegalPage kind="terms" /> },
+            { path: 'privacy', element: <LegalPage kind="privacy" /> },
             {
                 element: <ProtectedRoute />,
                 children: [
@@ -31,7 +34,7 @@ const router = createBrowserRouter([
                             },
                         ],
                     },
-                ],
+                ],  
             },
         ],
     },

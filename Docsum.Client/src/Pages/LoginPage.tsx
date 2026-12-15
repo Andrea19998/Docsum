@@ -1,51 +1,83 @@
-import { useLogin } from '../auth/useAuth.ts';
 import { useState } from 'react';
-import styles from './LoginPage.module.css';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import AuthLayout from '../auth/AuthLayout.tsx';
+import EmailField from '../auth/EmailField.tsx';
+import GoogleSignIn from '../auth/GoogleSignIn.tsx';
+import PasswordField from '../auth/PasswordField.tsx';
+import TermsNote from '../auth/TermsNote.tsx';
+import styles from '../auth/Auth.module.css';
+import { isEmailNotConfirmed, useAuth, useLogin, useResendVerification } from '../auth/useAuth.ts';
+
+/** Errors the server's Google callback sends back as ?error=… */
+const EXTERNAL_ERRORS: Record<string, string> = {
+    google_failed: 'Google sign-in was cancelled or did not complete. Please try again.',
+    google_unverified: 'Your Google account has no verified email address, so we cannot use it to sign in.',
+};
 
 function LoginPage() {
-    const [email, setEmail] = useState<string>('');
-    const [password, setPassword] = useState<string>('');
+    const { user } = useAuth();
+    const [searchParams] = useSearchParams();
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
 
-    const mutation = useLogin();
+    const login = useLogin();
+    const resend = useResendVerification();
 
+    if (user) return <Navigate to="/" replace />;
 
-    const handleSubmit: React.SubmitEventHandler<HTMLFormElement> = (e) => {
+    const externalError = EXTERNAL_ERRORS[searchParams.get('error') ?? ''];
+    const notConfirmed = isEmailNotConfirmed(login.error);
+
+    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        mutation.mutate({ email, password });
+        resend.reset();
+        login.mutate({ email, password });
     };
 
     return (
-        <div className={styles.loginPage}>
-            <form className={styles.form} onSubmit={handleSubmit}>
-                <h2 className={styles.title}>Welcome Back</h2>
+        <AuthLayout
+            title="Welcome back"
+            subtitle="Sign in to your library."
+            footer={<>New to Docsum? <Link to="/register">Create an account</Link></>}
+        >
+            {externalError && !login.isError && <div className={styles.error} role="alert">{externalError}</div>}
 
-                {mutation.isError && (
-                    <div className={styles.error}>
-                        {mutation.error.message}
+            <GoogleSignIn />
+
+            <form className={styles.form} onSubmit={handleSubmit}>
+                {login.isError && (
+                    <div className={styles.error} role="alert">
+                        {login.error.message}
+                        {notConfirmed && (
+                            <>
+                                {' '}
+                                {resend.isSuccess ? (
+                                    <strong>New link sent.</strong>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className={styles.linkButton}
+                                        onClick={() => resend.mutate(email)}
+                                        disabled={resend.isPending}
+                                    >
+                                        Send a new link
+                                    </button>
+                                )}
+                            </>
+                        )}
                     </div>
                 )}
 
-                <input
-                    className={styles.input}
-                    type="email"
-                    placeholder="Email"
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    required
-                />
-                <input
-                    className={styles.input}
-                    type="password"
-                    placeholder="Password"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    required
-                />
-                <button className={styles.button} type="submit" disabled={mutation.isPending}>
-                    {mutation.isPending ? 'Logging in...' : 'Login'}
+                <EmailField value={email} onChange={setEmail} autoFocus />
+                <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+
+                <button className={styles.button} type="submit" disabled={login.isPending}>
+                    {login.isPending ? 'Signing in…' : 'Sign in'}
                 </button>
             </form>
-        </div>
+
+            <TermsNote onlyWithGoogle />
+        </AuthLayout>
     );
 }
 
