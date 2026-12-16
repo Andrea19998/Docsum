@@ -10,6 +10,7 @@ Upload a PDF, get a plain-language summary, and ask questions about what you nee
 - **PDF upload** — validated by magic bytes, 10 MB limit, stored under server-generated names
 - **Background processing** — text extraction on upload, status transitions (`Uploaded → Processing → Done/Failed`)
 - **AI summary** — short plain-language summary of each letter (optional, requires an API key)
+- **Scanned letters** — local OCR (Tesseract), optionally refined page by page by an AI vision model
 - **Document chat** — ask questions grounded in the letter text; conversation history is persisted
 - **Move / delete** — move documents between folders, delete documents and folders safely
 
@@ -176,7 +177,7 @@ sudo apt install tesseract-ocr tesseract-ocr-deu poppler-utils           # Debia
 ```
 
 The API logs `OCR available` or the reason it is not on first use. Without OCR, text PDFs still
-work and scans fail with a clear message. OCR runs locally, so scan images never leave the server.
+work and scans fail with a clear message. OCR itself runs locally.
 
 ```jsonc
 "Ocr": {
@@ -187,6 +188,43 @@ work and scans fail with a clear message. OCR runs locally, so scan images never
   // optional: "TesseractPath", "PdftoppmPath", "PageTimeoutSeconds" (default 120)
 }
 ```
+
+### Reading scans with an AI vision model
+
+Scans are read in two steps. First Tesseract reads them in seconds, so the text, summary and chat
+are usable right away. Then a separate background worker (`VisionUpgradeWorker`) lets the vision
+model re-read the scan and replaces the text and summary; the document page shows "Improving the
+text with AI…" meanwhile and refreshes itself. New uploads never wait behind it. Only when
+Tesseract finds nothing does the vision model read the scan immediately.
+
+The vision model reads **page by page, with Tesseract's text for the same page as a hint**. The two fail in opposite ways: Tesseract spells names right but
+garbles digits, layout and checkboxes; vision models get layout, numbers and checkboxes (`[x]` /
+`[ ]`) right but sometimes "autocorrect" names or invent plausible text. The model is told to take
+spelling hints from the OCR text but read every digit from the image.
+
+Fallbacks: a page the model could not finish (output limit) keeps its OCR text; if the model fails
+entirely (rate limit, wrong key, model removed), the whole document uses OCR text and the API logs
+a warning. Runaway repetition, which vision models produce on machine-readable code strips, is cut off.
+
+```jsonc
+"Vision": {
+  "Enabled": true,
+  "Model": "qwen/qwen3.8-27b",   // Groq; BaseUrl and ApiKey default to the Ai section
+  "Dpi": 150,
+  "MaxPages": 10,               // later pages keep their OCR text
+  "MaxOutputTokens": 1000       // per page; Groq's free plan allows 1,000 output tokens per minute
+  // optional: "BaseUrl", "ApiKey" (another provider), "MaxRateLimitWaitSeconds" (90), "TimeoutSeconds" (120)
+}
+```
+
+> **Free plan speed:** with Groq's free plan the reader waits out the per-minute limit between
+> pages, so improving a 4-page letter takes about 3–4 minutes (the quick OCR version is there meanwhile).
+>
+> **Privacy:** page images (including signatures and handwriting) are sent to the vision provider.
+> Set `"Vision": { "Enabled": false }` to keep scans local; Tesseract alone is then used.
+>
+> `qwen/qwen3.8-27b` is a **preview** model on Groq and may be withdrawn at short notice; the OCR
+> fallback keeps scans working if that happens.
 
 ## API
 

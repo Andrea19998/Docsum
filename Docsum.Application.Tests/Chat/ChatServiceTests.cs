@@ -101,25 +101,27 @@ public class ChatServiceTests
         Assert.Empty(_completion.Calls);
     }
 
-    [Fact]
-    public async Task Ask_OcrDocument_WarnsModelAboutRecognitionErrors()
+    [Theory]
+    [InlineData(TextSource.Ocr)]
+    [InlineData(TextSource.Vision)]
+    public async Task Ask_ScannedDocument_WarnsModelAboutRecognitionErrors(TextSource source)
     {
         var doc = AddDocument();
-        doc.TextSource = TextSource.Ocr;
+        doc.TextSource = source;
 
         await _sut.AskAsync(UserId, doc.Id, new AskRequest("Deadline?"), CancellationToken.None);
 
-        Assert.Contains("OCR", Assert.Single(_completion.Calls).SystemPrompt);
+        Assert.Contains("recognised from a scan", Assert.Single(_completion.Calls).SystemPrompt);
     }
 
     [Fact]
-    public async Task Ask_TextPdf_DoesNotMentionOcr()
+    public async Task Ask_TextPdf_DoesNotWarnAboutScans()
     {
         var doc = AddDocument();
 
         await _sut.AskAsync(UserId, doc.Id, new AskRequest("Deadline?"), CancellationToken.None);
 
-        Assert.DoesNotContain("OCR", Assert.Single(_completion.Calls).SystemPrompt);
+        Assert.DoesNotContain("recognised from a scan", Assert.Single(_completion.Calls).SystemPrompt);
     }
 
     [Fact]

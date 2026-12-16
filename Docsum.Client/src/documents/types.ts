@@ -8,13 +8,15 @@ export type DocumentListItem = {
     createdAt: string;
 };
 
-/** "Ocr" means the text was recognised from a scan and may contain errors. */
-export type TextSource = 'PdfText' | 'Ocr';
+/** "Ocr" and "Vision" mean the text was recognised from a scan and may contain errors. */
+export type TextSource = 'PdfText' | 'Ocr' | 'Vision';
 
 export type DocumentDetail = DocumentListItem & {
     summary: string | null;
     errorMessage: string | null;
     textSource: TextSource;
+    /** A scan with quick OCR text that the AI vision model is still re-reading in the background. */
+    visionPending: boolean;
 };
 
 export type ChatRole = 'user' | 'assistant';

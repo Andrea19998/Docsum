@@ -1,4 +1,5 @@
 using Docsum.Application.Abstractions;
+using Docsum.Domain;
 
 namespace Docsum.Application.Tests.Fakes;
 
@@ -9,10 +10,12 @@ public class FakeDocumentSummarizer : IDocumentSummarizer
     public Exception? Error { get; set; }
 
     public List<string> Calls { get; } = [];
+    public List<TextSource> Sources { get; } = [];
 
-    public Task<string?> SummarizeAsync(string text, CancellationToken ct)
+    public Task<string?> SummarizeAsync(string text, TextSource source, CancellationToken ct)
     {
         Calls.Add(text);
+        Sources.Add(source);
         return Error is null
             ? Task.FromResult(Summary)
             : Task.FromException<string?>(Error);

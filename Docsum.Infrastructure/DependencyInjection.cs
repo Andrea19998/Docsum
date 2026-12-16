@@ -37,8 +37,14 @@ public static class DependencyInjection
         services.AddSingleton<IDocumentTextExtractor, PdfPigTextExtractor>();
         services.Configure<OcrOptions>(configuration.GetSection(OcrOptions.SectionName));
         services.AddSingleton<IOcrEngine, TesseractOcrEngine>();
+
+        services.Configure<VisionOptions>(configuration.GetSection(VisionOptions.SectionName));
+        var vision = configuration.GetSection(VisionOptions.SectionName).Get<VisionOptions>() ?? new VisionOptions();
+        services.AddHttpClient<IVisionReader, VisionPageReader>(
+            c => c.Timeout = TimeSpan.FromSeconds(vision.TimeoutSeconds > 0 ? vision.TimeoutSeconds : 120));
         services.AddTransient<IDocumentSummarizer, AiDocumentSummarizer>();
         services.AddHostedService<DocumentProcessingWorker>();
+        services.AddHostedService<VisionUpgradeWorker>();
 
         return services;
     }

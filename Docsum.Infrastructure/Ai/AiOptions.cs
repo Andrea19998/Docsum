@@ -9,4 +9,7 @@ public class AiOptions
     public string Model { get; set; } = string.Empty;
     public string ApiKey { get; set; } = string.Empty;
     public int TimeoutSeconds { get; set; } = 120;
+
+    /// <summary>Config section named in error messages (Ai, or Vision for the vision reader).</summary>
+    public string SectionLabel { get; set; } = SectionName;
 }

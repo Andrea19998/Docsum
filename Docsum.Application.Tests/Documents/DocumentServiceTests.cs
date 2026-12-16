@@ -249,6 +249,22 @@ public class DocumentServiceTests
     }
 
     [Fact]
+    public async Task Reprocess_ScanAwaitingVision_ClearsThePendingUpgrade()
+    {
+        _documents.Items.Add(new Document
+        {
+            Id = 16, UserId = _sampleUserId, FileName = "scan.pdf", Status = DocumentStatus.Done,
+            ExtractedText = "ocr", TextSource = TextSource.Ocr, VisionPending = true
+        });
+
+        var result = await _sut.ReprocessAsync(_sampleUserId, 16, CancellationToken.None);
+
+        Assert.True(result!.Success);
+        Assert.False(result.Value!.VisionPending);
+        Assert.False(_documents.Items[0].VisionPending);
+    }
+
+    [Fact]
     public async Task Reprocess_WhileProcessing_Fails()
     {
         _documents.Items.Add(new Document

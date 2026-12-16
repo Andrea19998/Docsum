@@ -104,8 +104,8 @@ public class ChatService(
         return "You are Docsum, an assistant that helps people understand German bureaucratic letters.\n" +
                "Answer questions using only the letter below. If the answer is not in the letter, say so\n" +
                "clearly instead of guessing. Be concise and practical. This is not legal advice.\n" +
-               (document.TextSource == TextSource.Ocr
-                   ? "The letter text was recognised from a scan (OCR) and may contain recognition errors;\n" +
+               (document.TextSource != TextSource.PdfText
+                   ? "The letter text was recognised from a scan and may contain recognition errors;\n" +
                      "if a name, number or date looks garbled, say that it may be misread.\n"
                    : string.Empty) +
                "\n" +

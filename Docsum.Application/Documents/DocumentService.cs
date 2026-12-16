@@ -88,7 +88,7 @@ public class DocumentService(
         string? summary;
         try
         {
-            summary = await summarizer.SummarizeAsync(document.ExtractedText, ct);
+            summary = await summarizer.SummarizeAsync(document.ExtractedText, document.TextSource, ct);
         }
         catch (Exception ex)
         {
@@ -121,6 +121,7 @@ public class DocumentService(
         document.Status = DocumentStatus.Uploaded;
         document.ExtractedText = null;
         document.TextSource = TextSource.PdfText;
+        document.VisionPending = false;
         document.Summary = null;
         document.ErrorMessage = null;
         await documents.SaveAsync(document, ct);
@@ -137,7 +138,8 @@ public class DocumentService(
         d.ErrorMessage ?? "This letter has no readable text, so it cannot be summarised or discussed.";
 
     private static DocumentDetailDto ToDetail(Document d) =>
-        new(d.Id, d.FileName, d.FolderId, d.Status, d.CreatedAt, d.Summary, d.ErrorMessage, d.TextSource);
+        new(d.Id, d.FileName, d.FolderId, d.Status, d.CreatedAt, d.Summary, d.ErrorMessage, d.TextSource,
+            d.VisionPending);
 
     public async Task<Result<DocumentListItemDto>> MoveAsync(
         int userId, int documentId, int? folderId, CancellationToken ct)

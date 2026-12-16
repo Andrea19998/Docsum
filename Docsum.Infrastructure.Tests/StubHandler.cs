@@ -10,14 +10,19 @@ internal sealed class StubHandler(params HttpResponseMessage[] responses) : Http
 
     public int Calls { get; private set; }
 
-    protected override Task<HttpResponseMessage> SendAsync(
+    /// <summary>JSON bodies of the requests received, in order.</summary>
+    public List<string> RequestBodies { get; } = [];
+
+    protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Calls++;
+        if (request.Content is not null)
+            RequestBodies.Add(await request.Content.ReadAsStringAsync(cancellationToken));
         if (_responses.Count == 0)
             throw new InvalidOperationException("StubHandler received more calls than responses.");
 
-        return Task.FromResult(_responses.Dequeue());
+        return _responses.Dequeue();
     }
 
     public static HttpResponseMessage Json(HttpStatusCode status, string json) =>

@@ -36,8 +36,10 @@ export function useDocument(id: number) {
         enabled: Number.isInteger(id) && id > 0,
         retry: false,
         refetchInterval: (query) => {
-            const status = query.state.data?.status;
-            return status === 'Uploaded' || status === 'Processing' ? 2000 : false;
+            const doc = query.state.data;
+            if (doc?.status === 'Uploaded' || doc?.status === 'Processing') return 2000;
+            // The vision upgrade takes minutes, so check less often.
+            return doc?.visionPending ? 5000 : false;
         },
     });
 }

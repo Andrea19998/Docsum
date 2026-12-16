@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text;
 using Docsum.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -25,49 +23,21 @@ public class TesseractOcrEngine : IOcrEngine
 
     public bool IsAvailable => _available.Value;
 
-    public async Task<string> RecognizeAsync(Stream pdf, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> RecognizeAsync(Stream pdf, CancellationToken ct)
     {
-        var workDir = Directory.CreateTempSubdirectory("docsum-ocr-");
-        try
+        using var pages = await PdfPageRenderer.RenderAsync(pdf, _options.PdftoppmPath, _options.Dpi,
+            _options.MaxPages, TimeSpan.FromSeconds(_options.PageTimeoutSeconds * 2), ct);
+
+        var texts = new List<string>();
+        foreach (var page in pages.Files)
         {
-            var input = Path.Combine(workDir.FullName, "input.pdf");
-            await using (var file = File.Create(input))
-                await pdf.CopyToAsync(file, ct);
-
-            await RunAsync(_options.PdftoppmPath,
-                ["-r", _options.Dpi.ToString(), "-gray", "-png", "-l", _options.MaxPages.ToString(),
-                    input, Path.Combine(workDir.FullName, "page")],
-                TimeSpan.FromSeconds(_options.PageTimeoutSeconds * 2), ct);
-
-            // pdftoppm zero-pads page numbers (page-01.png ...), so ordinal order is page order.
-            var pages = workDir.GetFiles("page-*.png")
-                .OrderBy(f => f.Name, StringComparer.Ordinal)
-                .ToList();
-            if (pages.Count == 0)
-                throw new InvalidOperationException("pdftoppm produced no page images.");
-
-            var text = new StringBuilder();
-            foreach (var page in pages)
-            {
-                var pageText = await RunAsync(_options.TesseractPath,
-                    [page.FullName, "stdout", "-l", _options.Languages],
-                    TimeSpan.FromSeconds(_options.PageTimeoutSeconds), ct);
-                text.AppendLine(pageText.Trim()).AppendLine();
-            }
-
-            return text.ToString().Trim();
+            var text = await ProcessRunner.RunAsync(_options.TesseractPath,
+                [page, "stdout", "-l", _options.Languages],
+                TimeSpan.FromSeconds(_options.PageTimeoutSeconds), ct);
+            texts.Add(text.Trim());
         }
-        finally
-        {
-            try
-            {
-                workDir.Delete(recursive: true);
-            }
-            catch (IOException ex)
-            {
-                _logger.LogWarning(ex, "Could not delete OCR temp folder {Path}", workDir.FullName);
-            }
-        }
+
+        return texts;
     }
 
     private bool CheckAvailability()
@@ -81,9 +51,9 @@ public class TesseractOcrEngine : IOcrEngine
         try
         {
             // Throws when a binary is missing; also proves the language data is installed.
-            RunAsync(_options.PdftoppmPath, ["-v"], TimeSpan.FromSeconds(10), CancellationToken.None)
+            ProcessRunner.RunAsync(_options.PdftoppmPath, ["-v"], TimeSpan.FromSeconds(10), CancellationToken.None)
                 .GetAwaiter().GetResult();
-            var languages = RunAsync(_options.TesseractPath, ["--list-langs"], TimeSpan.FromSeconds(10),
+            var languages = ProcessRunner.RunAsync(_options.TesseractPath, ["--list-langs"], TimeSpan.FromSeconds(10),
                     CancellationToken.None)
                 .GetAwaiter().GetResult()
                 .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -109,57 +79,5 @@ public class TesseractOcrEngine : IOcrEngine
                 "to read scanned PDFs.", ex.Message);
             return false;
         }
-    }
-
-    /// <summary>Runs a tool without a shell (arguments are never parsed) and returns its stdout.</summary>
-    private static async Task<string> RunAsync(
-        string fileName, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken ct)
-    {
-        var startInfo = new ProcessStartInfo(fileName)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-        };
-        foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
-
-        using var process = new Process { StartInfo = startInfo };
-        try
-        {
-            process.Start();
-        }
-        catch (System.ComponentModel.Win32Exception ex)
-        {
-            throw new InvalidOperationException($"'{fileName}' could not be started ({ex.Message}).", ex);
-        }
-
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(timeout);
-
-        // Read both streams concurrently so a full stderr pipe cannot block the process.
-        var stdout = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
-        var stderr = process.StandardError.ReadToEndAsync(timeoutCts.Token);
-        try
-        {
-            await process.WaitForExitAsync(timeoutCts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { /* already exited */ }
-            if (ct.IsCancellationRequested) throw;
-            throw new TimeoutException($"'{Path.GetFileName(fileName)}' did not finish within {timeout.TotalSeconds:0} seconds.");
-        }
-
-        var output = await stdout;
-        var errors = await stderr;
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException(
-                $"'{Path.GetFileName(fileName)}' exited with code {process.ExitCode}: {errors.Trim()}");
-
-        // Some tools (pdftoppm -v) print to stderr only.
-        return output.Length > 0 ? output : errors;
     }
 }

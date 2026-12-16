@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { RotateCcw, ScanText, Trash2 } from 'lucide-react';
+import { LoaderCircle, RotateCcw, ScanText, Trash2 } from 'lucide-react';
 import Markdown from '../components/Markdown.tsx';
 import StatusBadge from '../documents/StatusBadge.tsx';
 import {
@@ -127,11 +127,20 @@ function DocumentPage() {
                     )}
                     {reprocess.isError && <p className={styles.error}>{reprocess.error.message}</p>}
 
-                    {doc.status === 'Done' && doc.textSource === 'Ocr' && (
+                    {doc.status === 'Done' && doc.visionPending && (
+                        <p className={styles.ocrNote} role="status">
+                            <LoaderCircle size={15} className={styles.spin} aria-hidden="true" />
+                            Improving the text with AI. The summary below comes from a quick first reading
+                            of the scan; it updates here automatically in a few minutes.
+                        </p>
+                    )}
+
+                    {doc.status === 'Done' && !doc.visionPending && doc.textSource !== 'PdfText' && (
                         <p className={styles.ocrNote}>
                             <ScanText size={15} aria-hidden="true" />
-                            Text recognised from a scan. Names, amounts and dates may occasionally be misread,
-                            so check them against the letter.
+                            {doc.textSource === 'Vision'
+                                ? 'Text read by AI from a scan. Before relying on a name, amount, date or reference number, check it against the letter.'
+                                : 'Text recognised from a scan. Names, amounts and dates may occasionally be misread, so check them against the letter.'}
                         </p>
                     )}
 

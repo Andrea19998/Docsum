@@ -96,9 +96,13 @@ public class DocumentProcessingWorker(
             if (report.Status == DocumentStatus.Failed)
                 logger.LogWarning(report.Error, "Processing failed for document {Id}: {Message}",
                     document.Id, document.ErrorMessage);
-            else if (document.TextSource == TextSource.Ocr)
-                logger.LogInformation("Document {Id} read with OCR ({Chars} characters)",
-                    document.Id, document.ExtractedText?.Length ?? 0);
+            else if (document.TextSource != TextSource.PdfText)
+                logger.LogInformation("Document {Id} read from a scan with {Source} ({Chars} characters)",
+                    document.Id, document.TextSource, document.ExtractedText?.Length ?? 0);
+
+            if (report.VisionError is not null)
+                logger.LogWarning(report.VisionError,
+                    "Vision reading failed for document {Id}; OCR text was used instead", document.Id);
 
             if (report.SummaryError is not null)
                 logger.LogWarning(report.SummaryError, "Summary generation failed for document {Id}", document.Id);

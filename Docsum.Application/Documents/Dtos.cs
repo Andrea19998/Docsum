@@ -7,7 +7,7 @@ public record DocumentListItemDto(
 
 public record DocumentDetailDto(
     int Id, string FileName, int? FolderId, DocumentStatus Status, DateTime CreatedAt,
-    string? Summary, string? ErrorMessage, TextSource TextSource);
+    string? Summary, string? ErrorMessage, TextSource TextSource, bool VisionPending);
 
 public record MoveDocumentRequest(int? FolderId);
 
