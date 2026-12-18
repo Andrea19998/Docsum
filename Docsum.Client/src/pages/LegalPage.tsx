@@ -4,7 +4,6 @@ import AuthLayout from '../auth/AuthLayout.tsx';
 
 const TITLES = { terms: 'Terms of Service', privacy: 'Privacy Policy' } as const;
 
-/** Placeholder until the real texts exist. They must be written before Docsum is opened to the public. */
 function LegalPage({ kind }: { kind: keyof typeof TITLES }) {
     return (
         <AuthLayout

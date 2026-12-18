@@ -6,7 +6,6 @@ type Props = {
     label: string;
     value: string;
     onChange: (value: string) => void;
-    /** "current-password" on sign-in, "new-password" on sign-up: tells password managers what to do. */
     autoComplete: 'current-password' | 'new-password';
     maxLength?: number;
     hint?: ReactNode;

@@ -3,7 +3,7 @@ import './index.css';
 import App from './App.tsx';
 import { RouterProvider, createBrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { LoginPage, RegisterPage, VerifyEmailPage, LibraryHomePage, ErrorPage, LegalPage } from "./Pages";
+import { LoginPage, RegisterPage, VerifyEmailPage, LibraryHomePage, ErrorPage, LegalPage } from "./pages";
 import ProtectedRoute from './auth/ProtectedRoute';
 import LibraryLayout from './layout/LibraryLayout.tsx';
 
@@ -29,7 +29,7 @@ const router = createBrowserRouter([
                             {
                                 path: 'documents/:id',
                                 lazy: async () => ({
-                                    Component: (await import('./Pages/DocumentPage.tsx')).default,
+                                    Component: (await import('./pages/DocumentPage.tsx')).default,
                                 }),
                             },
                         ],

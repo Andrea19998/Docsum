@@ -7,7 +7,6 @@ import { useResendVerification } from './useAuth.ts';
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
-/** Shown after sign-up. Deliberately identical whether or not the address already had an account. */
 export default function CheckInbox({ email }: { email: string }) {
     const resend = useResendVerification();
     const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);

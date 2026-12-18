@@ -34,7 +34,6 @@ export function useAuth() {
     return { user: data ?? null, isLoading, isError };
 }
 
-/** Which "Continue with…" buttons to show. Google only appears once the server has credentials. */
 export function useAuthProviders() {
     return useQuery({
         queryKey: ['auth-providers'],
@@ -44,7 +43,6 @@ export function useAuthProviders() {
     });
 }
 
-/** After a successful sign-in: refresh "who am I" and go where the user was heading. */
 function useFinishSignIn() {
     const queryClient = useQueryClient();
     const navigate = useNavigate();

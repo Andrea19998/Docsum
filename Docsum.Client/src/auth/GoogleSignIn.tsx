@@ -1,10 +1,6 @@
 import styles from './Auth.module.css';
 import { useAuthProviders } from './useAuth.ts';
 
-/**
- * "Continue with Google" plus the "or" divider. A plain link, not fetch: the browser has to leave
- * the app for Google's sign-in page. Renders nothing until the server has Google credentials.
- */
 export default function GoogleSignIn() {
     const { data } = useAuthProviders();
     if (!data?.google) return null;

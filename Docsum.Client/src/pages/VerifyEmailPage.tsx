@@ -7,14 +7,12 @@ import EmailField from '../auth/EmailField.tsx';
 import styles from '../auth/Auth.module.css';
 import { isAlreadyConfirmed, useResendVerification, useVerifyEmail } from '../auth/useAuth.ts';
 
-/** Target of the link in the confirmation email. Confirms, signs in, and opens the library. */
 function VerifyEmailPage() {
     const [searchParams] = useSearchParams();
     const token = searchParams.get('token') ?? '';
     const verify = useVerifyEmail();
     const { mutate } = verify;
 
-    // A link works once. StrictMode runs effects twice in development, so guard against a second call.
     const sent = useRef(false);
     useEffect(() => {
         if (sent.current || !token) return;

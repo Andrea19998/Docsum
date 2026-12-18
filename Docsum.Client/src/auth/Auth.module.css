@@ -178,7 +178,6 @@
     }
 }
 
-/* Google's sign-in button guidelines: white surface, grey outline, full-colour "G", dark text. */
 .google {
     display: flex;
     align-items: center;

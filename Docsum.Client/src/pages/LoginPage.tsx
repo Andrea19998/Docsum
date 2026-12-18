@@ -8,7 +8,6 @@ import TermsNote from '../auth/TermsNote.tsx';
 import styles from '../auth/Auth.module.css';
 import { isEmailNotConfirmed, useAuth, useLogin, useResendVerification } from '../auth/useAuth.ts';
 
-/** Errors the server's Google callback sends back as ?error=… */
 const EXTERNAL_ERRORS: Record<string, string> = {
     google_failed: 'Google sign-in was cancelled or did not complete. Please try again.',
     google_unverified: 'Your Google account has no verified email address, so we cannot use it to sign in.',
