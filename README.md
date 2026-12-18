@@ -34,7 +34,9 @@ Domain ← Application ← Infrastructure ← Server
 | `Docsum.Application` | Services, DTOs, abstractions (no EF/HTTP) |
 | `Docsum.Infrastructure` | EF Core, repositories, file storage, PdfPig, AI client, processing worker |
 | `Docsum.Server` | ASP.NET Core controllers, cookie auth, DI composition |
-| `Docsum.Application.Tests` | xUnit tests with hand-written fakes |
+| `Docsum.Application.UnitTests` | Unit tests of the use cases, with hand-written fakes |
+| `Docsum.Infrastructure.UnitTests` | Unit tests of infrastructure classes (AI client, security), HTTP stubbed |
+| `Docsum.IntegrationTests` | The real API against a throwaway PostgreSQL (Testcontainers) |
 | `Docsum.Client` | React SPA |
 
 ## Running locally
@@ -292,5 +294,18 @@ curl -b cookies.txt -H "Content-Type: application/json" \
 dotnet test
 ```
 
-Tests cover authentication, document upload/move/delete/summarize, folder validation
-and cycle prevention, and chat behaviour (including AI-unavailable paths).
+| Project | Kind | What it checks | Needs |
+|---|---|---|---|
+| `Docsum.Application.UnitTests` | unit | Business rules: auth, upload/move/delete/summarize, folders, chat, scan processing | nothing |
+| `Docsum.Infrastructure.UnitTests` | unit | AI client payloads and retries, transcript cleanup, password hashing, email tokens | nothing |
+| `Docsum.IntegrationTests` | integration | Migrations, sign-up/sign-in with real cookies and rate limiting, users can't reach each other's documents, upload → background processing, the vision upgrade's safe save | Docker or Podman |
+
+The integration tests start the real API in memory (`WebApplicationFactory`) and a PostgreSQL
+container (Testcontainers), with a fresh database per test. Only the outside world is faked:
+email, AI and OCR. With rootless Podman, start its Docker-compatible socket first:
+
+```bash
+systemctl --user start podman.socket     # or "enable --now" to keep it on after reboots
+```
+
+To run only the fast tests: `dotnet test --filter "FullyQualifiedName!~IntegrationTests"`.
