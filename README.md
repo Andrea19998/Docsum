@@ -131,10 +131,21 @@ that were processed earlier.
   signing in. Registering an address that already has an account gives the same answer and emails
   the owner instead, so the form can't be used to discover who has an account.
 - **Rate limit:** 10 auth requests per minute per IP (`429` after that).
-- **Emails in development:** no mail server is wired up yet. `LoggingEmailSender` writes each email,
-  including the confirmation link, to the API log (`EMAIL (not sent, dev mode)`). Replace it with a
-  real `IEmailSender` (SMTP or a mail API) before inviting real users.
+- **Emails:** sent over SMTP by a background worker with retries, so sign-up never waits for the mail
+  server. Until `Smtp:UserName` and `Smtp:Password` are set, emails are written to the API log instead
+  (`EMAIL (not sent, dev mode)`). Queued emails are lost on a restart; users can request a new link.
 - **Links in emails** point at `Auth:PublicBaseUrl` (default `http://localhost:5173`).
+
+To send real emails with Gmail (up to about 500 a day), turn on 2-Step Verification for the account,
+create an app password at <https://myaccount.google.com/apppasswords>, and enter it without spaces:
+
+```bash
+dotnet user-secrets set "Smtp:UserName" "your.docsum.account@gmail.com" --project Docsum.Server
+dotnet user-secrets set "Smtp:Password" "abcdefghijklmnop"              --project Docsum.Server
+```
+
+For another provider, also set `Smtp:Host`, `Smtp:Port` and `Smtp:FromAddress`.
+Port 465 needs `Smtp:Security` = `SslOnConnect`.
 
 ### Continue with Google (optional)
 
@@ -297,7 +308,7 @@ dotnet test
 | Project | Kind | What it checks | Needs |
 |---|---|---|---|
 | `Docsum.Application.UnitTests` | unit | Business rules: auth, upload/move/delete/summarize, folders, chat, scan processing | nothing |
-| `Docsum.Infrastructure.UnitTests` | unit | AI client payloads and retries, transcript cleanup, password hashing, email tokens | nothing |
+| `Docsum.Infrastructure.UnitTests` | unit | AI client payloads and retries, transcript cleanup, password hashing, email tokens, SMTP sending and retries | nothing |
 | `Docsum.IntegrationTests` | integration | Migrations, sign-up/sign-in with real cookies and rate limiting, users can't reach each other's documents, upload → background processing, the vision upgrade's safe save | Docker or Podman |
 
 The integration tests start the real API in memory (`WebApplicationFactory`) and a PostgreSQL

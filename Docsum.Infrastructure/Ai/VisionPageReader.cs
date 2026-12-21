@@ -5,12 +5,6 @@ using Microsoft.Extensions.Options;
 
 namespace Docsum.Infrastructure.Ai;
 
-/// <summary>
-/// Reads scanned pages with an OpenAI-compatible vision model. Each page image is sent together
-/// with Tesseract's text for that page: the two fail in opposite ways (Tesseract garbles digits and
-/// layout but spells names right; vision models get layout, numbers and checkboxes right but
-/// "autocorrect" names), and the model is told which to trust for what.
-/// </summary>
 public class VisionPageReader : IVisionReader
 {
     private const string SystemPrompt =
@@ -82,10 +76,8 @@ public class VisionPageReader : IVisionReader
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Nothing read yet: let the caller report the failure (wrong key, model gone...).
                 if (results.All(r => r is null)) throw;
 
-                // Otherwise keep what we have; the remaining pages fall back to OCR.
                 _logger.LogWarning(ex, "Vision reading stopped at page {Page}; later pages use OCR text.", i + 1);
                 break;
             }
@@ -108,8 +100,6 @@ public class VisionPageReader : IVisionReader
 
         var text = TranscriptCleanup.Clean(reply.Content, out var removedRepetition);
 
-        // Cut off without a runaway loop to blame: the page did not fit the output limit,
-        // and half a page is worse than the complete OCR text.
         if (reply.Truncated && !removedRepetition)
         {
             _logger.LogInformation("Vision transcription of {Page} hit the output limit; using OCR text.",

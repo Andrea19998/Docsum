@@ -4,10 +4,6 @@ using Microsoft.AspNetCore.DataProtection;
 
 namespace Docsum.Infrastructure.Security;
 
-/// <summary>
-/// Confirmation links signed and encrypted with ASP.NET Data Protection: they cannot be forged or
-/// edited, expire on their own, and need no database table.
-/// </summary>
 public class DataProtectionEmailTokens(IDataProtectionProvider provider) : IEmailVerificationTokens
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(24);
@@ -25,7 +21,7 @@ public class DataProtectionEmailTokens(IDataProtectionProvider provider) : IEmai
         }
         catch (CryptographicException)
         {
-            return null; // forged, damaged or expired
+            return null;
         }
     }
 }

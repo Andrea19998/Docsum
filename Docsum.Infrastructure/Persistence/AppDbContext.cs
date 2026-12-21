@@ -24,7 +24,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(l => l.User).WithMany().HasForeignKey(l => l.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // One provider identity can belong to exactly one Docsum user.
             e.HasIndex(l => new { l.Provider, l.ProviderKey }).IsUnique();
             e.HasIndex(l => l.UserId);
             e.Property(l => l.Provider).HasMaxLength(32);
@@ -36,8 +35,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(f => f.User).WithMany().HasForeignKey(f => f.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // Deleting a folder is handled explicitly in FolderRepository (contents move to parent),
-            // so the DB-level restriction only guards against accidental cascades.
             e.HasOne(f => f.ParentFolder).WithMany(f => f.Children)
                 .HasForeignKey(f => f.ParentFolderId)
                 .OnDelete(DeleteBehavior.Restrict);

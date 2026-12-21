@@ -8,10 +8,6 @@ using Microsoft.Extensions.Options;
 
 namespace Docsum.Infrastructure.Ai;
 
-/// <summary>Per-call settings; the defaults suit interactive chat and summaries.</summary>
-/// <param name="MaxOutputTokens">Omitted from the request when null (the provider's default applies).</param>
-/// <param name="MaxRetryDelay">Longest rate-limit wait worth sitting out. Background work can afford more.</param>
-/// <param name="DefaultRetryDelay">Wait used when a 429 has no Retry-After header.</param>
 public record ChatCallOptions(
     double Temperature = 0.2,
     int? MaxOutputTokens = null,
@@ -19,16 +15,10 @@ public record ChatCallOptions(
     TimeSpan? MaxRetryDelay = null,
     TimeSpan? DefaultRetryDelay = null);
 
-/// <param name="Truncated">The answer stopped at the output limit (finish_reason "length").</param>
 public record ChatReply(string Content, bool Truncated);
 
-/// <summary>
-/// Works with any OpenAI-compatible chat-completions endpoint
-/// (OpenAI, Groq, Azure OpenAI gateways, OpenRouter, Gemini's OpenAI-compatible endpoint, ...).
-/// </summary>
 public class OpenAiChatCompletion(HttpClient http, IOptions<AiOptions> options) : IChatCompletion
 {
-    /// <summary>A longer provider delay is not worth blocking a user's request for.</summary>
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan DefaultRetryDelay = TimeSpan.FromSeconds(1);
 
@@ -69,7 +59,6 @@ public class OpenAiChatCompletion(HttpClient http, IOptions<AiOptions> options) 
 
                 if (response.IsSuccessStatusCode) return ParseReply(body);
 
-                // Free tiers throttle aggressively; a retry keeps summaries from being lost.
                 if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt < call.MaxAttempts)
                 {
                     var delay = RetryDelay(response, call.DefaultRetryDelay ?? DefaultRetryDelay);
@@ -105,7 +94,6 @@ public class OpenAiChatCompletion(HttpClient http, IOptions<AiOptions> options) 
         return request;
     }
 
-    /// <summary>Plain text, or (with images) the multi-part form: images first, then the text.</summary>
     private static object ToMessage(ChatTurn turn) =>
         turn.Images is not { Count: > 0 } images
             ? new { role = turn.Role, content = turn.Content }

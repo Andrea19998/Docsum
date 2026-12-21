@@ -8,6 +8,7 @@ using Docsum.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Docsum.Infrastructure;
 
@@ -23,7 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<IEmailVerificationTokens, DataProtectionEmailTokens>();
-        services.AddSingleton<IEmailSender, LoggingEmailSender>();
+        services.AddEmail(configuration);
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IFolderRepository, FolderRepository>();
         services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
@@ -47,5 +48,25 @@ public static class DependencyInjection
         services.AddHostedService<VisionUpgradeWorker>();
 
         return services;
+    }
+
+    private static void AddEmail(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(SmtpOptions.SectionName);
+        services.Configure<SmtpOptions>(section);
+
+        if (section.Get<SmtpOptions>() is not { IsConfigured: true })
+        {
+            services.AddSingleton<IEmailSender, LoggingEmailSender>();
+            return;
+        }
+
+        services.AddSingleton<SmtpEmailSender>();
+        services.AddSingleton<EmailQueue>();
+        services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<EmailQueue>());
+        services.AddHostedService(sp => new EmailDeliveryWorker(
+            sp.GetRequiredService<EmailQueue>(),
+            sp.GetRequiredService<SmtpEmailSender>(),
+            sp.GetRequiredService<ILogger<EmailDeliveryWorker>>()));
     }
 }

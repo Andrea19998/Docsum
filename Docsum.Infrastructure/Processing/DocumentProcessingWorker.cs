@@ -8,10 +8,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Docsum.Infrastructure.Processing;
 
-/// <summary>
-/// Picks up newly uploaded documents and hands them to <see cref="DocumentProcessor"/>.
-/// Polling keeps uploads fast and survives restarts; a queue can replace it later.
-/// </summary>
 public class DocumentProcessingWorker(
     IServiceScopeFactory scopeFactory,
     ILogger<DocumentProcessingWorker> logger) : BackgroundService
@@ -48,10 +44,6 @@ public class DocumentProcessingWorker(
         }
     }
 
-    /// <summary>
-    /// A shutdown during processing (OCR can take a while) leaves documents in Processing,
-    /// which nothing would ever pick up again. Queue them once more on startup.
-    /// </summary>
     private async Task ResumeInterruptedAsync(CancellationToken ct)
     {
         try

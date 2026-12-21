@@ -40,7 +40,6 @@ public class FolderRepository(AppDbContext db) : IFolderRepository
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
-        // Re-parent before removing the folder so neither documents nor subfolders are lost.
         await db.Folders
             .Where(f => f.ParentFolderId == folder.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(f => f.ParentFolderId, folder.ParentFolderId), ct);
