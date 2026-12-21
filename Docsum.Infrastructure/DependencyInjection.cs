@@ -23,6 +23,11 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+        services.AddHttpClient<IBreachedPasswordChecker, PwnedPasswordsChecker>(c =>
+        {
+            c.BaseAddress = PwnedPasswordsChecker.BaseAddress;
+            c.Timeout = PwnedPasswordsChecker.Timeout;
+        }).RemoveAllLoggers();
         services.AddSingleton<IEmailVerificationTokens, DataProtectionEmailTokens>();
         services.AddEmail(configuration);
         services.AddScoped<IDocumentRepository, DocumentRepository>();

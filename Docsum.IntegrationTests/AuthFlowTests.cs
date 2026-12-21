@@ -43,6 +43,21 @@ public class AuthFlowTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task BreachedPassword_IsRejected_WithoutCreatingAnAccount()
+    {
+        const string email = "finn@example.com";
+
+        var response = await _app.CreateBrowser().PostAsJsonAsync("/api/auth/register",
+            new { email, password = FixedBreachedPasswordChecker.BreachedPassword });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("known data leaks", await response.Content.ReadAsStringAsync());
+        Assert.Empty(_app.Emails.Sent);
+        await using var db = _app.CreateDbContext();
+        Assert.DoesNotContain(db.Users, u => u.Email == email);
+    }
+
+    [Fact]
     public async Task ConfirmationLink_WorksOnlyOnce()
     {
         const string email = "ben@example.com";

@@ -45,6 +45,7 @@ public sealed partial class DocsumApp(string connectionString) : WebApplicationF
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<IEmailSender>(Emails);
+            services.AddSingleton<IBreachedPasswordChecker, FixedBreachedPasswordChecker>();
             services.AddSingleton<IDocumentSummarizer, FixedSummarizer>();
             services.AddSingleton<IOcrEngine, NoOcrEngine>();
             services.AddSingleton<IVisionReader>(Vision);

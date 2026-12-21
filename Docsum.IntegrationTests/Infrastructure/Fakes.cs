@@ -19,6 +19,14 @@ public class CapturingEmailSender : IEmailSender
     }
 }
 
+public class FixedBreachedPasswordChecker : IBreachedPasswordChecker
+{
+    public const string BreachedPassword = "this one was leaked";
+
+    public Task<bool> IsBreachedAsync(string password, CancellationToken ct) =>
+        Task.FromResult(password == BreachedPassword);
+}
+
 /// <summary>No AI calls in tests: every summary is this fixed text, tagged with where the text came from.</summary>
 public class FixedSummarizer : IDocumentSummarizer
 {

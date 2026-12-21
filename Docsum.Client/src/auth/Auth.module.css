@@ -264,16 +264,6 @@
     color: var(--accent-bright);
 }
 
-.devNote {
-    color: #9ca3af;
-    font-size: 0.8rem;
-    text-align: center;
-
-    & code {
-        color: var(--text-light);
-    }
-}
-
 .terms {
     color: #9ca3af;
     font-size: 0.8rem;

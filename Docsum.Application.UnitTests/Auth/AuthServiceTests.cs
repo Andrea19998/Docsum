@@ -12,12 +12,13 @@ public class AuthServiceTests
 
     private readonly FakeUserRepository _users = new();
     private readonly FakePasswordHasher _hasher = new();
+    private readonly FakeBreachedPasswordChecker _breached = new();
     private readonly FakeEmailSender _email = new();
     private readonly AuthService _sut;
 
     public AuthServiceTests()
     {
-        _sut = new AuthService(_users, _hasher, _email, new FakeEmailVerificationTokens(),
+        _sut = new AuthService(_users, _hasher, _breached, _email, new FakeEmailVerificationTokens(),
             new AuthOptions("http://app.test/"));
     }
 
@@ -63,6 +64,40 @@ public class AuthServiceTests
         Assert.Equal("Enter a valid email address.", error);
         Assert.Empty(_users.Users);
         Assert.Empty(_email.Sent);
+    }
+
+    [Fact]
+    public async Task Register_WithBreachedPassword_Fails_AndCreatesNothing()
+    {
+        _breached.Breached.Add(Password);
+
+        var error = await _sut.RegisterAsync(new RegisterRequest(Email, Password), Ct);
+
+        Assert.Equal(AuthService.BreachedPasswordMessage, error);
+        Assert.Empty(_users.Users);
+        Assert.Empty(_email.Sent);
+    }
+
+    [Fact]
+    public async Task Register_WithBreachedPassword_AnswersTheSameForATakenEmail()
+    {
+        await RegisterAndConfirmAsync();
+        _email.Sent.Clear();
+        const string leaked = "another leaked password";
+        _breached.Breached.Add(leaked);
+
+        var error = await _sut.RegisterAsync(new RegisterRequest(Email, leaked), Ct);
+
+        Assert.Equal(AuthService.BreachedPasswordMessage, error);
+        Assert.Empty(_email.Sent);
+    }
+
+    [Fact]
+    public async Task Register_WithTooShortPassword_SkipsTheBreachCheck()
+    {
+        await _sut.RegisterAsync(new RegisterRequest(Email, "short"), Ct);
+
+        Assert.Equal(0, _breached.Calls);
     }
 
     [Theory]

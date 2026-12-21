@@ -9,6 +9,7 @@ namespace Docsum.Application.Auth;
 public class AuthService(
     IUserRepository users,
     IPasswordHasher hasher,
+    IBreachedPasswordChecker breachedPasswords,
     IEmailSender email,
     IEmailVerificationTokens tokens,
     AuthOptions options)
@@ -23,6 +24,9 @@ public class AuthService(
     public const string GoogleProvider = "google";
 
     public const string InvalidCredentialsMessage = "Invalid email or password.";
+    public const string BreachedPasswordMessage =
+        "This password appears in known data leaks, so attackers try it early. Choose a different one, "
+        + "and change it anywhere else you use it.";
     public const string InvalidTokenMessage = "This confirmation link is invalid or has expired. Request a new one.";
 
     /// <summary>
@@ -36,6 +40,8 @@ public class AuthService(
 
         var passwordError = ValidatePassword(req.Password);
         if (passwordError is not null) return passwordError;
+
+        if (await breachedPasswords.IsBreachedAsync(req.Password, ct)) return BreachedPasswordMessage;
 
         var existing = await users.GetByEmailAsync(address, ct);
         if (existing is { EmailConfirmed: true })

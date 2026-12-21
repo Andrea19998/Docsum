@@ -42,13 +42,6 @@ export default function CheckInbox({ email }: { email: string }) {
                     {cooldown > 0 ? `resend in ${cooldown}s` : 'send it again'}
                 </button>
             </p>
-
-            {import.meta.env.DEV && (
-                <p className={styles.devNote}>
-                    Dev mode: no mail server is configured, so the link is printed in the API log
-                    (look for <code>EMAIL (not sent, dev mode)</code>).
-                </p>
-            )}
         </AuthLayout>
     );
 }

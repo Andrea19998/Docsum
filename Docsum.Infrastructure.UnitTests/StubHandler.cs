@@ -9,6 +9,7 @@ internal sealed class StubHandler(params HttpResponseMessage[] responses) : Http
     private readonly Queue<HttpResponseMessage> _responses = new(responses);
 
     public int Calls { get; private set; }
+    public List<HttpRequestMessage> Requests { get; } = [];
 
     /// <summary>JSON bodies of the requests received, in order.</summary>
     public List<string> RequestBodies { get; } = [];
@@ -17,6 +18,7 @@ internal sealed class StubHandler(params HttpResponseMessage[] responses) : Http
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Calls++;
+        Requests.Add(request);
         if (request.Content is not null)
             RequestBodies.Add(await request.Content.ReadAsStringAsync(cancellationToken));
         if (_responses.Count == 0)

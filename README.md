@@ -127,6 +127,11 @@ that were processed earlier.
 
 - **Passwords:** 15–64 characters, no composition rules (NIST SP 800-63B). Hashed with BCrypt;
   input over BCrypt's 72-byte limit is rejected rather than silently truncated.
+- **Leaked passwords** are rejected at sign-up, using the free
+  [Pwned Passwords](https://haveibeenpwned.com/Passwords) API. Neither the password nor its full hash
+  leaves the server: only the first 5 of 40 characters of its SHA-1 hash are sent, the API returns every
+  known hash with that beginning, and the server looks for a match itself. If the API doesn't answer
+  within 3 seconds, sign-up continues without the check and a warning is logged.
 - **Email confirmation:** new password accounts must open a signed link (24 h, single use) before
   signing in. Registering an address that already has an account gives the same answer and emails
   the owner instead, so the form can't be used to discover who has an account.
@@ -308,12 +313,12 @@ dotnet test
 | Project | Kind | What it checks | Needs |
 |---|---|---|---|
 | `Docsum.Application.UnitTests` | unit | Business rules: auth, upload/move/delete/summarize, folders, chat, scan processing | nothing |
-| `Docsum.Infrastructure.UnitTests` | unit | AI client payloads and retries, transcript cleanup, password hashing, email tokens, SMTP sending and retries | nothing |
+| `Docsum.Infrastructure.UnitTests` | unit | AI client payloads and retries, transcript cleanup, password hashing, leaked-password check, email tokens, SMTP sending and retries | nothing |
 | `Docsum.IntegrationTests` | integration | Migrations, sign-up/sign-in with real cookies and rate limiting, users can't reach each other's documents, upload → background processing, the vision upgrade's safe save | Docker or Podman |
 
 The integration tests start the real API in memory (`WebApplicationFactory`) and a PostgreSQL
 container (Testcontainers), with a fresh database per test. Only the outside world is faked:
-email, AI and OCR. With rootless Podman, start its Docker-compatible socket first:
+email, AI, OCR and the leaked-password API. With rootless Podman, start its Docker-compatible socket first:
 
 ```bash
 systemctl --user start podman.socket     # or "enable --now" to keep it on after reboots
