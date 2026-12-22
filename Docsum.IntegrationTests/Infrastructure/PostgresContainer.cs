@@ -3,10 +3,6 @@ using Testcontainers.PostgreSql;
 
 namespace Docsum.IntegrationTests.Infrastructure;
 
-/// <summary>
-/// One throwaway PostgreSQL container for the whole test run. Every test gets its own empty
-/// database in it (see <see cref="CreateDatabaseAsync"/>), so tests never see each other's data.
-/// </summary>
 public sealed class PostgresContainer : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container;
@@ -35,10 +31,6 @@ public sealed class PostgresContainer : IAsyncLifetime
         return new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name }.ConnectionString;
     }
 
-    /// <summary>
-    /// Testcontainers talks to the Docker API. Rootless Podman offers the same API on a user socket
-    /// (<c>systemctl --user start podman.socket</c>); point Testcontainers at it unless DOCKER_HOST is set.
-    /// </summary>
     private static void UsePodmanWhenDockerIsMissing()
     {
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DOCKER_HOST"))) return;

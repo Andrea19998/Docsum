@@ -7,7 +7,6 @@ namespace Docsum.IntegrationTests.Infrastructure;
 
 public static class TestPdf
 {
-    /// <summary>A one-page PDF with a real text layer, so it is processed without OCR.</summary>
     public static byte[] WithText(string text = "Finanzamt Berlin: Please pay the tax arrears of 260 EUR by 15 January.")
     {
         var builder = new PdfDocumentBuilder();

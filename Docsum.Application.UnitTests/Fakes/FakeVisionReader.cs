@@ -2,7 +2,6 @@ using Docsum.Application.Abstractions;
 
 namespace Docsum.Application.UnitTests.Fakes;
 
-/// <summary>Off by default, so tests that don't care about vision see the plain OCR path.</summary>
 public class FakeVisionReader : IVisionReader
 {
     public bool IsAvailable { get; set; }

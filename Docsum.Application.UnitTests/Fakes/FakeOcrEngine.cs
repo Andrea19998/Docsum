@@ -6,7 +6,6 @@ public class FakeOcrEngine : IOcrEngine
 {
     public bool IsAvailable { get; set; } = true;
 
-    /// <summary>One page of text; set <see cref="Pages"/> for multi-page scans.</summary>
     public string Text
     {
         get => string.Join("\n\n", Pages);

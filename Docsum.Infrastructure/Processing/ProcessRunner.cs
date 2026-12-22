@@ -3,10 +3,8 @@ using System.Text;
 
 namespace Docsum.Infrastructure.Processing;
 
-/// <summary>Runs local command-line tools (pdftoppm, tesseract) safely.</summary>
 public static class ProcessRunner
 {
-    /// <summary>Runs a tool without a shell (arguments are never parsed) and returns its stdout.</summary>
     public static async Task<string> RunAsync(
         string fileName, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken ct)
     {
@@ -34,7 +32,6 @@ public static class ProcessRunner
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(timeout);
 
-        // Read both streams concurrently so a full stderr pipe cannot block the process.
         var stdout = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
         var stderr = process.StandardError.ReadToEndAsync(timeoutCts.Token);
         try
@@ -54,7 +51,6 @@ public static class ProcessRunner
             throw new InvalidOperationException(
                 $"'{Path.GetFileName(fileName)}' exited with code {process.ExitCode}: {errors.Trim()}");
 
-        // Some tools (pdftoppm -v) print to stderr only.
         return output.Length > 0 ? output : errors;
     }
 }

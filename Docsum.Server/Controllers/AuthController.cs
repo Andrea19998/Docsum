@@ -64,7 +64,6 @@ public class AuthController(AuthService auth, IConfiguration config) : Controlle
         return Accepted(new { message = CheckInboxMessage });
     }
 
-    /// <summary>Full-page navigation target of the "Continue with Google" link.</summary>
     [HttpGet("external/google")]
     public IActionResult Google()
     {
@@ -73,14 +72,11 @@ public class AuthController(AuthService auth, IConfiguration config) : Controlle
         var properties = new GoogleChallengeProperties
         {
             RedirectUri = Url.Action(nameof(ExternalCallback)),
-            // Always show Google's account picker, even with one signed-in account, so people with
-            // several Google accounts see which one they're using instead of landing in the wrong library.
             Prompt = "select_account"
         };
         return Challenge(properties, GoogleAuth.Scheme);
     }
 
-    /// <summary>Google sends the user here (via the OAuth handler) once they've signed in there.</summary>
     [HttpGet("external/callback")]
     public async Task<IActionResult> ExternalCallback(CancellationToken ct)
     {

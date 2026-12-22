@@ -198,7 +198,6 @@ public class DocumentServiceTests
     [Fact]
     public async Task Summarize_DoneButNoText_ReturnsNoText_NotNotReady()
     {
-        // Regression: scanned PDFs ended up Done with empty text and got "still being processed".
         _documents.Items.Add(new Document
         {
             Id = 12, UserId = _sampleUserId, FileName = "scan.pdf",

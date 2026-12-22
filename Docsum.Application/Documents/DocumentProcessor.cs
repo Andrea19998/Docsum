@@ -3,29 +3,14 @@ using Docsum.Domain;
 
 namespace Docsum.Application.Documents;
 
-/// <summary>What happened while processing, so the caller can log failures.</summary>
-/// <param name="VisionError">The vision model failed and OCR text was used instead (not fatal).</param>
 public record ProcessingReport(
     DocumentStatus Status,
     Exception? Error = null,
     Exception? SummaryError = null,
     Exception? VisionError = null);
 
-/// <summary>Outcome of a background vision upgrade.</summary>
-/// <param name="Upgraded">The text was replaced with the vision model's reading.</param>
 public record VisionUpgradeReport(bool Upgraded, Exception? VisionError = null, Exception? SummaryError = null);
 
-/// <summary>
-/// Turns an uploaded PDF into text and an optional summary. Mutates the document; the caller
-/// persists it.
-/// <para>
-/// Scans are read in two steps. <see cref="ProcessAsync"/> uses local OCR, which takes seconds,
-/// so the document is usable right away, and marks it <see cref="Document.VisionPending"/>.
-/// <see cref="UpgradeWithVisionAsync"/> later lets the AI vision model re-read the pages (with the
-/// OCR text as a hint), which can take minutes on rate-limited plans. Pages the vision model
-/// cannot read keep their OCR text.
-/// </para>
-/// </summary>
 public class DocumentProcessor(
     IFileStorage storage,
     IDocumentTextExtractor extractor,
@@ -33,10 +18,6 @@ public class DocumentProcessor(
     IVisionReader vision,
     IDocumentSummarizer summarizer)
 {
-    /// <summary>
-    /// Below this many visible characters per page the PDF is treated as a scan. Scans often carry
-    /// a tiny text layer (page numbers, a stamp) that is not worth summarising.
-    /// </summary>
     public const int MinCharsPerPage = 25;
 
     public const string MissingFileMessage = "The stored PDF file is missing. Please upload it again.";
@@ -92,7 +73,6 @@ public class DocumentProcessor(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The text is usable without a summary (quota, network); the user can regenerate later.
             summaryError = ex;
         }
 
@@ -101,11 +81,6 @@ public class DocumentProcessor(
         return new ProcessingReport(DocumentStatus.Done, SummaryError: summaryError, VisionError: visionError);
     }
 
-    /// <summary>
-    /// Replaces a scan's OCR text (and summary) with the vision model's reading. Always clears
-    /// <see cref="Document.VisionPending"/>, so a failure is not retried forever; the OCR text and
-    /// its summary stay in place when anything goes wrong.
-    /// </summary>
     public async Task<VisionUpgradeReport> UpgradeWithVisionAsync(Document document, CancellationToken ct)
     {
         document.VisionPending = false;
@@ -117,7 +92,6 @@ public class DocumentProcessor(
         string merged;
         try
         {
-            // OCR again for per-page hints: the stored text is one string without page boundaries.
             var ocrPages = await TryOcrAsync(pdf, ct);
             var visionPages = await vision.ReadAsync(Open(pdf), ocrPages.Pages, ct);
             (merged, var usedVision) = Merge(visionPages, ocrPages.Pages);
@@ -134,7 +108,6 @@ public class DocumentProcessor(
         Exception? summaryError = null;
         try
         {
-            // Keep the OCR-based summary if the new one cannot be made.
             var summary = await summarizer.SummarizeAsync(merged, TextSource.Vision, ct);
             if (summary is not null) document.Summary = summary;
         }
@@ -157,11 +130,6 @@ public class DocumentProcessor(
         Exception? Error = null,
         Exception? VisionError = null);
 
-    /// <summary>
-    /// OCR first. If it finds text, that is the answer for now and vision runs later in the
-    /// background. Only when OCR is missing, fails or finds nothing does the vision model read the
-    /// scan straight away, since there is nothing else to show.
-    /// </summary>
     private async Task<ScanResult> ReadScanAsync(byte[] pdf, CancellationToken ct)
     {
         if (!ocr.IsAvailable && !vision.IsAvailable)
@@ -201,11 +169,10 @@ public class DocumentProcessor(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return ([], ex); // the vision model can still read the scan without hints
+            return ([], ex);
         }
     }
 
-    /// <summary>Per page: the vision text where there is one, otherwise the OCR text.</summary>
     private static (string Text, bool UsedVision) Merge(
         IReadOnlyList<string?> visionPages, IReadOnlyList<string> ocrPages)
     {
@@ -230,7 +197,6 @@ public class DocumentProcessor(
 
     private async Task<byte[]?> ReadAsync(string storedFileName, CancellationToken ct)
     {
-        // Uploads are capped at 10 MB, and OCR needs the bytes a second time.
         await using var stream = await storage.OpenReadAsync(storedFileName, ct);
         if (stream is null) return null;
 

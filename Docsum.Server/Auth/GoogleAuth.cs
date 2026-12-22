@@ -9,18 +9,12 @@ public static class AuthRateLimits
     public const string Policy = "auth";
 }
 
-/// <summary>
-/// "Continue with Google". The OAuth handler does the protocol work (state, PKCE, correlation
-/// cookie) and drops the result in a short-lived "external" cookie; AuthController.ExternalCallback
-/// turns that into a normal Docsum session. Google's tokens never reach the browser app.
-/// </summary>
 public static class GoogleAuth
 {
     public const string Scheme = "Google";
     public const string ExternalCookieScheme = "External";
     public const string EmailVerifiedClaim = "email_verified";
 
-    /// <summary>Must go through the Vite proxy (/api), so the cookies land on the app's origin.</summary>
     public const string CallbackPath = "/api/auth/external/google/signin";
 
     public static bool IsConfigured(IConfiguration config) =>
@@ -51,15 +45,11 @@ public static class GoogleAuth
             options.CallbackPath = CallbackPath;
             options.UsePkce = true;
 
-            // Google returns with a top-level GET redirect, which Lax cookies survive.
-            // (The default, SameSite=None, is dropped by browsers on plain-http localhost.)
             options.CorrelationCookie.SameSite = SameSiteMode.Lax;
             options.CorrelationCookie.SecurePolicy = secure;
 
             options.Events.OnCreatingTicket = ctx =>
             {
-                // Read the id and verified flag straight from the profile JSON, whichever field names
-                // the userinfo endpoint version uses (v2: id/verified_email, v3: sub/email_verified).
                 var identity = (ClaimsIdentity)ctx.Principal!.Identity!;
                 var profile = ctx.User;
 
@@ -72,7 +62,6 @@ public static class GoogleAuth
                 return Task.CompletedTask;
             };
 
-            // The user pressed "Cancel" at Google, or the round trip failed: back to the login page.
             options.Events.OnRemoteFailure = ctx =>
             {
                 ctx.Response.Redirect("/login?error=google_failed");

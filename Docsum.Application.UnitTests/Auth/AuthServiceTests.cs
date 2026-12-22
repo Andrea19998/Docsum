@@ -101,7 +101,7 @@ public class AuthServiceTests
     }
 
     [Theory]
-    [InlineData("fourteen chars")]                          // 14: one short of the minimum
+    [InlineData("fourteen chars")]
     [InlineData("")]
     public async Task Register_WithShortPassword_Fails(string password)
     {
@@ -120,7 +120,6 @@ public class AuthServiceTests
     [Fact]
     public async Task Register_RejectsPasswordOverBcryptByteLimit()
     {
-        // 40 Cyrillic letters: within 64 characters, but 80 UTF-8 bytes. BCrypt would silently drop the tail.
         var error = await _sut.RegisterAsync(new RegisterRequest(Email, new string('ж', 40)), Ct);
 
         Assert.Equal("That password is too long. Try a shorter one.", error);
@@ -142,8 +141,8 @@ public class AuthServiceTests
 
         var error = await _sut.RegisterAsync(new RegisterRequest(Email, "someone elses password"), Ct);
 
-        Assert.Null(error);                                  // same answer as a fresh sign-up
-        Assert.Equal("hashed:" + Password, user.PasswordHash);   // account untouched
+        Assert.Null(error);
+        Assert.Equal("hashed:" + Password, user.PasswordHash);
         var sent = Assert.Single(_email.Sent);
         Assert.Equal("You already have a Docsum account", sent.Subject);
         Assert.DoesNotContain("token=", sent.Body);
@@ -165,8 +164,6 @@ public class AuthServiceTests
         var fresh = await _sut.VerifyEmailAsync(new VerifyEmailRequest(TokenFrom(_email.Sent[^1])), Ct);
         Assert.True(fresh.Success);
     }
-
-    // ---- Login ----
 
     [Fact]
     public async Task Login_AfterConfirming_Succeeds()
@@ -204,7 +201,7 @@ public class AuthServiceTests
 
         Assert.Equal(AuthError.InvalidCredentials, result.Error);
         Assert.Equal(AuthService.InvalidCredentialsMessage, result.Message);
-        Assert.Equal(before + 1, _hasher.VerifyCalls);     // same work whether or not the user exists
+        Assert.Equal(before + 1, _hasher.VerifyCalls);
     }
 
     [Fact]
@@ -217,8 +214,6 @@ public class AuthServiceTests
         Assert.Equal(AuthError.InvalidCredentials, result.Error);
     }
 
-    // ---- Verify / resend ----
-
     [Fact]
     public async Task VerifyEmail_ConfirmsAndSignsInOnce()
     {
@@ -230,7 +225,7 @@ public class AuthServiceTests
 
         Assert.True(first.Success);
         Assert.True(_users.Users.Single().EmailConfirmed);
-        Assert.Equal(AuthError.AlreadyConfirmed, second.Error);    // not a reusable login link
+        Assert.Equal(AuthError.AlreadyConfirmed, second.Error);
     }
 
     [Theory]
@@ -262,8 +257,6 @@ public class AuthServiceTests
         var sent = Assert.Single(_email.Sent);
         Assert.Equal(Email, sent.To);
     }
-
-    // ---- Google ----
 
     [Fact]
     public async Task ExternalLogin_NewIdentity_CreatesConfirmedUserWithoutPassword()
@@ -306,7 +299,6 @@ public class AuthServiceTests
     [Fact]
     public async Task ExternalLogin_TakesOverUnconfirmedAccount_AndRemovesSquattersPassword()
     {
-        // An attacker registered the victim's address but could never confirm it.
         await _sut.RegisterAsync(new RegisterRequest(Email, "attackers password"), Ct);
         var attackersLink = TokenFrom(_email.Sent[^1]);
 

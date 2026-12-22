@@ -4,7 +4,6 @@ namespace Docsum.Application.UnitTests.Fakes;
 
 public class FakePasswordHasher : IPasswordHasher
 {
-    /// <summary>How often Verify ran, to prove unknown emails still pay the hashing cost.</summary>
     public int VerifyCalls { get; private set; }
 
     public string Hash(string password) => "hashed:" + password;

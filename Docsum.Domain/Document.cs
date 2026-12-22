@@ -19,11 +19,6 @@ public class Document
 
     public string? ExtractedText { get; set; }
     public TextSource TextSource { get; set; } = TextSource.PdfText;
-
-    /// <summary>
-    /// A scan that already has OCR text and a summary, waiting for the vision model to replace
-    /// them with a better reading. Done in the background so the document is usable right away.
-    /// </summary>
     public bool VisionPending { get; set; }
     public string? Summary { get; set; }
     public DocumentStatus Status { get; set; } = DocumentStatus.Uploaded;

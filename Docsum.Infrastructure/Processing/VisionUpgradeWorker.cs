@@ -8,11 +8,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Docsum.Infrastructure.Processing;
 
-/// <summary>
-/// Re-reads scans with the AI vision model after they were made usable with OCR. Separate from
-/// <see cref="DocumentProcessingWorker"/> so new uploads never wait behind it: on a free plan one
-/// letter can take several minutes. A restart resumes it, because the flag is only cleared on save.
-/// </summary>
 public class VisionUpgradeWorker(
     IServiceScopeFactory scopeFactory,
     ILogger<VisionUpgradeWorker> logger) : BackgroundService
@@ -37,7 +32,7 @@ public class VisionUpgradeWorker(
                 logger.LogError(ex, "Vision upgrade loop failed");
             }
 
-            if (worked) continue; // more may be waiting
+            if (worked) continue; 
 
             try
             {
@@ -55,7 +50,6 @@ public class VisionUpgradeWorker(
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        // Untracked: the result is saved with a conditional update below, never a blind overwrite.
         var document = await db.Documents.AsNoTracking()
             .Where(d => d.VisionPending && d.Status == DocumentStatus.Done)
             .OrderBy(d => d.Id)
@@ -67,7 +61,6 @@ public class VisionUpgradeWorker(
 
         var report = await processor.UpgradeWithVisionAsync(document, ct);
 
-        // Only if it is still the same waiting scan: the user may have deleted or reprocessed it meanwhile.
         var stillPending = db.Documents.Where(d =>
             d.Id == document.Id && d.VisionPending && d.Status == DocumentStatus.Done);
 

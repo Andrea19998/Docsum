@@ -161,7 +161,6 @@ public class OpenAiChatCompletionTests
         Assert.True(Create(new StubHandler()).IsConfigured);
     }
 
-    /// <summary>Simulates HttpClient's own timeout, which surfaces as TaskCanceledException.</summary>
     private sealed class TimeoutHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(

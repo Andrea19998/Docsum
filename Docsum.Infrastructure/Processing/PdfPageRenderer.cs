@@ -1,9 +1,7 @@
 namespace Docsum.Infrastructure.Processing;
 
-/// <summary>Page images in a temporary folder; disposing deletes the folder.</summary>
 public sealed class RenderedPages(DirectoryInfo folder, IReadOnlyList<string> files) : IDisposable
 {
-    /// <summary>Grayscale PNG files, in page order.</summary>
     public IReadOnlyList<string> Files { get; } = files;
 
     public void Dispose()
@@ -19,7 +17,6 @@ public sealed class RenderedPages(DirectoryInfo folder, IReadOnlyList<string> fi
     }
 }
 
-/// <summary>Renders PDF pages to images with poppler's pdftoppm (for OCR and vision models).</summary>
 public static class PdfPageRenderer
 {
     public static async Task<RenderedPages> RenderAsync(
@@ -37,7 +34,6 @@ public static class PdfPageRenderer
                     input, Path.Combine(folder.FullName, "page")],
                 timeout, ct);
 
-            // pdftoppm zero-pads page numbers (page-01.png ...), so ordinal order is page order.
             var files = folder.GetFiles("page-*.png")
                 .OrderBy(f => f.Name, StringComparer.Ordinal)
                 .Select(f => f.FullName)

@@ -3,7 +3,6 @@ using System.Text;
 
 namespace Docsum.Infrastructure.UnitTests;
 
-/// <summary>Replays canned responses and counts how many times it was called.</summary>
 internal sealed class StubHandler(params HttpResponseMessage[] responses) : HttpMessageHandler
 {
     private readonly Queue<HttpResponseMessage> _responses = new(responses);
@@ -11,7 +10,6 @@ internal sealed class StubHandler(params HttpResponseMessage[] responses) : Http
     public int Calls { get; private set; }
     public List<HttpRequestMessage> Requests { get; } = [];
 
-    /// <summary>JSON bodies of the requests received, in order.</summary>
     public List<string> RequestBodies { get; } = [];
 
     protected override async Task<HttpResponseMessage> SendAsync(

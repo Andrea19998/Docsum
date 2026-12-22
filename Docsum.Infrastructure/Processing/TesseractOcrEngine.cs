@@ -4,10 +4,6 @@ using Microsoft.Extensions.Options;
 
 namespace Docsum.Infrastructure.Processing;
 
-/// <summary>
-/// OCR with the locally installed Tesseract CLI: pdftoppm renders each page to a grayscale PNG,
-/// Tesseract reads it. Scans never leave the machine.
-/// </summary>
 public class TesseractOcrEngine : IOcrEngine
 {
     private readonly OcrOptions _options;
@@ -50,7 +46,6 @@ public class TesseractOcrEngine : IOcrEngine
 
         try
         {
-            // Throws when a binary is missing; also proves the language data is installed.
             ProcessRunner.RunAsync(_options.PdftoppmPath, ["-v"], TimeSpan.FromSeconds(10), CancellationToken.None)
                 .GetAwaiter().GetResult();
             var languages = ProcessRunner.RunAsync(_options.TesseractPath, ["--list-langs"], TimeSpan.FromSeconds(10),

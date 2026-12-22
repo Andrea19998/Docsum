@@ -60,7 +60,6 @@ public class FolderService(IFolderRepository folders)
             if (await folders.GetAsync(userId, req.ParentId.Value, ct) is null)
                 return Result<FolderDto>.Fail("Parent folder not found.");
 
-            // Walk ancestors: moving a folder under its own descendant would create a cycle.
             var cursor = await folders.GetAsync(userId, req.ParentId.Value, ct);
             while (cursor is not null)
             {
@@ -87,7 +86,6 @@ public class FolderService(IFolderRepository folders)
         var folder = await folders.GetAsync(userId, folderId, ct);
         if (folder is null) return false;
 
-        // Contents move up to the parent (root when the folder is top-level) so nothing is lost.
         await folders.DeleteAsync(folder, ct);
         return true;
     }

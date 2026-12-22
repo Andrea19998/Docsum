@@ -14,11 +14,9 @@ public class AuthService(
     IEmailVerificationTokens tokens,
     AuthOptions options)
 {
-    /// <summary>Length beats complexity rules (NIST SP 800-63B); no "must contain a symbol".</summary>
     public const int MinPasswordLength = 15;
     public const int MaxPasswordLength = 64;
 
-    /// <summary>BCrypt silently ignores everything after 72 bytes, so longer input is rejected instead.</summary>
     public const int MaxPasswordBytes = 72;
 
     public const string GoogleProvider = "google";
@@ -29,10 +27,6 @@ public class AuthService(
         + "and change it anywhere else you use it.";
     public const string InvalidTokenMessage = "This confirmation link is invalid or has expired. Request a new one.";
 
-    /// <summary>
-    /// Returns an input validation error, or null. Null always means "check your inbox", whether or
-    /// not the email was already taken, so the form cannot be used to find out who has an account.
-    /// </summary>
     public async Task<string?> RegisterAsync(RegisterRequest req, CancellationToken ct)
     {
         var address = NormalizeEmail(req.Email);
@@ -52,8 +46,6 @@ public class AuthService(
 
         if (existing is not null)
         {
-            // An unconfirmed account proves nothing about who owns the address, so the latest sign-up
-            // wins. Replacing the hash also invalidates links sent for the previous password.
             existing.PasswordHash = hasher.Hash(req.Password);
             await users.SaveAsync(existing, ct);
             await SendVerificationAsync(existing, ct);
@@ -71,11 +63,9 @@ public class AuthService(
         var address = NormalizeEmail(req.Email);
         var user = address is null ? null : await users.GetByEmailAsync(address, ct);
 
-        // Verify even without a user or password, so timing is the same for unknown emails.
         if (!hasher.Verify(req.Password ?? string.Empty, user?.PasswordHash) || user is null)
             return AuthResult.Fail(AuthError.InvalidCredentials, InvalidCredentialsMessage);
 
-        // Only revealed to someone who knows the password.
         if (!user.EmailConfirmed)
             return AuthResult.Fail(AuthError.EmailNotConfirmed,
                 "Please confirm your email first. Check your inbox for the link, or request a new one.");
@@ -83,7 +73,6 @@ public class AuthService(
         return AuthResult.Ok(ToDto(user));
     }
 
-    /// <summary>Same silent outcome for unknown, confirmed and Google-only emails.</summary>
     public async Task ResendVerificationAsync(ResendVerificationRequest req, CancellationToken ct)
     {
         var address = NormalizeEmail(req.Email);
@@ -105,8 +94,6 @@ public class AuthService(
         if (user is null || parts[1] != PasswordFingerprint(user))
             return AuthResult.Fail(AuthError.InvalidToken, InvalidTokenMessage);
 
-        // A link signs in only once. Otherwise anyone who later gets hold of the email
-        // could use it as a password-free login for the next 24 hours.
         if (user.EmailConfirmed)
             return AuthResult.Fail(AuthError.AlreadyConfirmed, "Your email is already confirmed. Sign in to continue.");
 
@@ -115,10 +102,6 @@ public class AuthService(
         return AuthResult.Ok(ToDto(user));
     }
 
-    /// <summary>
-    /// Signs in with a provider identity. Matching is by provider id; an email is only used to link
-    /// an existing account when the provider has verified it.
-    /// </summary>
     public async Task<AuthResult> ExternalLoginAsync(ExternalIdentity identity, CancellationToken ct)
     {
         var linked = await users.GetByExternalLoginAsync(identity.Provider, identity.ProviderKey, ct);
@@ -137,9 +120,6 @@ public class AuthService(
         }
         else if (!user.EmailConfirmed)
         {
-            // Someone registered this address with a password but never proved they own it.
-            // Google has now proved who does, so that password must not keep working:
-            // otherwise a pre-registered attacker would share the real owner's account.
             user.PasswordHash = null;
             user.EmailConfirmed = true;
             await users.SaveAsync(user, ct);
@@ -169,16 +149,11 @@ public class AuthService(
         var address = input?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(address) || address.Length > 254) return null;
 
-        // MailAddress also accepts "Name <a@b.c>"; require that the whole input is just the address.
         return MailAddress.TryCreate(address, out var parsed) && parsed.Address == address && address.Contains('.')
             ? address
             : null;
     }
 
-    /// <summary>
-    /// Binds a link to the current password hash: changing the password (or a new sign-up for the
-    /// same unconfirmed address) makes earlier links useless.
-    /// </summary>
     private static string PasswordFingerprint(User user) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(user.PasswordHash ?? string.Empty)))[..16];
 

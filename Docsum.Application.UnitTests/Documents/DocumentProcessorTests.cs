@@ -63,7 +63,6 @@ public class DocumentProcessorTests
     [Fact]
     public async Task ScanWithTinyTextLayer_StillUsesOcr()
     {
-        // e.g. only page numbers: far below the per-page threshold
         ScannedPdf(pages: 2, text: "Seite 1\nSeite 2");
         var doc = NewDocument();
 
@@ -166,8 +165,6 @@ public class DocumentProcessorTests
             () => _sut.ProcessAsync(NewDocument(), CancellationToken.None));
     }
 
-    // ---- Vision: first pass (OCR now, vision later) ----
-
     [Fact]
     public async Task Scan_WithVision_FinishesWithOcrNowAndMarksVisionPending()
     {
@@ -181,7 +178,7 @@ public class DocumentProcessorTests
         Assert.Equal(TextSource.Ocr, doc.TextSource);
         Assert.Equal(_ocr.Text, doc.ExtractedText);
         Assert.True(doc.VisionPending);
-        Assert.Equal(0, _vision.Calls);                       // no waiting during the first pass
+        Assert.Equal(0, _vision.Calls);
         Assert.Equal(TextSource.Ocr, Assert.Single(_summarizer.Sources));
     }
 
@@ -266,7 +263,7 @@ public class DocumentProcessorTests
     {
         _vision.IsAvailable = true;
         var doc = NewDocument();
-        doc.VisionPending = true;                              // e.g. left over from a reprocessed scan
+        doc.VisionPending = true;
 
         await _sut.ProcessAsync(doc, CancellationToken.None);
 
@@ -274,8 +271,6 @@ public class DocumentProcessorTests
         Assert.False(doc.VisionPending);
         Assert.Equal(0, _vision.Calls);
     }
-
-    // ---- Vision: background upgrade ----
 
     private Document OcrDocumentAwaitingVision()
     {
@@ -311,7 +306,7 @@ public class DocumentProcessorTests
     {
         var doc = OcrDocumentAwaitingVision();
         _ocr.Pages = ["ocr page 1", "ocr page 2", "ocr page 3"];
-        _vision.Pages = ["vision page 1", null];               // page 2 cut short, page 3 beyond its page limit
+        _vision.Pages = ["vision page 1", null];
 
         await _sut.UpgradeWithVisionAsync(doc, CancellationToken.None);
 
@@ -331,7 +326,7 @@ public class DocumentProcessorTests
         Assert.Equal(TextSource.Ocr, doc.TextSource);
         Assert.Equal("Finanzamt Berlln. Nachzahlung: 26O EUR", doc.ExtractedText);
         Assert.Equal("- OCR-based summary", doc.Summary);
-        Assert.False(doc.VisionPending);                       // not retried forever
+        Assert.False(doc.VisionPending);
     }
 
     [Fact]

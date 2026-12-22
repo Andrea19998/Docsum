@@ -7,7 +7,6 @@ namespace Docsum.IntegrationTests.Infrastructure;
 
 public record SentEmail(string To, string Subject, string Body);
 
-/// <summary>Keeps emails instead of sending them, so tests can follow confirmation links.</summary>
 public class CapturingEmailSender : IEmailSender
 {
     public ConcurrentQueue<SentEmail> Sent { get; } = new();
@@ -27,7 +26,6 @@ public class FixedBreachedPasswordChecker : IBreachedPasswordChecker
         Task.FromResult(password == BreachedPassword);
 }
 
-/// <summary>No AI calls in tests: every summary is this fixed text, tagged with where the text came from.</summary>
 public class FixedSummarizer : IDocumentSummarizer
 {
     public bool IsConfigured => true;
@@ -36,7 +34,6 @@ public class FixedSummarizer : IDocumentSummarizer
         Task.FromResult<string?>($"- Summary of {source} text");
 }
 
-/// <summary>Tesseract switched off, so tests don't depend on it being installed.</summary>
 public class NoOcrEngine : IOcrEngine
 {
     public bool IsAvailable => false;
@@ -45,10 +42,6 @@ public class NoOcrEngine : IOcrEngine
         throw new InvalidOperationException("OCR is switched off in integration tests.");
 }
 
-/// <summary>
-/// A vision reader the test controls. It waits at <see cref="Gate"/> (open unless the test closes it),
-/// so a test can change the document while an upgrade is in flight.
-/// </summary>
 public class ControllableVisionReader : IVisionReader
 {
     public bool IsAvailable => true;
@@ -73,7 +66,6 @@ public class ControllableVisionReader : IVisionReader
     }
 }
 
-/// <summary>Collects log messages so tests can wait for something the background workers did.</summary>
 public class LogCapture : ILoggerProvider
 {
     public ConcurrentQueue<string> Messages { get; } = new();

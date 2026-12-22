@@ -17,7 +17,6 @@ public class PdfPigTextExtractor : IDocumentTextExtractor
             sb.AppendLine(page.Text);
         }
 
-        // Scanned pages yield no text here; the caller decides whether OCR is needed.
         return Task.FromResult(new PdfText(sb.ToString().Trim(), document.NumberOfPages));
     }
 }

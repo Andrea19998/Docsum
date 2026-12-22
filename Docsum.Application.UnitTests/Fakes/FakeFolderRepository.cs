@@ -34,7 +34,6 @@ public class FakeFolderRepository : IFolderRepository
 
     public Task DeleteAsync(Folder folder, CancellationToken ct)
     {
-        // Mirrors the real repository: children move up to the parent before removal.
         foreach (var child in Items.Where(f => f.ParentFolderId == folder.Id))
             child.ParentFolderId = folder.ParentFolderId;
 
