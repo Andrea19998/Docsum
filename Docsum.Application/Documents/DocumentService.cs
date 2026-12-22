@@ -166,4 +166,13 @@ public class DocumentService(
         await documents.DeleteAsync(document, ct);
         return true;
     }
+
+    public async Task<StoredFile?> OpenFileAsync(int userId, int documentId, CancellationToken ct)
+    {
+        var document = await documents.GetAsync(userId, documentId, ct);
+        if (document is null) return null;
+
+        var content = await storage.OpenReadAsync(document.StoredFileName, ct);
+        return content is null ? null : new StoredFile(content, document.FileName, "application/pdf");
+    }
 }

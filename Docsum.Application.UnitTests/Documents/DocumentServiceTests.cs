@@ -228,6 +228,27 @@ public class DocumentServiceTests
     }
 
     [Fact]
+    public async Task OpenFile_ReturnsTheLetter_OnlyToItsOwner()
+    {
+        _documents.Items.Add(new Document { Id = 32, UserId = _sampleUserId, FileName = "Bescheid.pdf", StoredFileName = "stored.pdf" });
+        _storage.Files["stored.pdf"] = [1, 2, 3];
+
+        var file = await _sut.OpenFileAsync(_sampleUserId, 32, CancellationToken.None);
+
+        Assert.Equal("Bescheid.pdf", file!.FileName);
+        Assert.Equal(3, file.Content.Length);
+        Assert.Null(await _sut.OpenFileAsync(_sampleUserId + 1, 32, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task OpenFile_WhenTheStoredFileIsMissing_ReturnsNull()
+    {
+        _documents.Items.Add(new Document { Id = 33, UserId = _sampleUserId, StoredFileName = "gone.pdf" });
+
+        Assert.Null(await _sut.OpenFileAsync(_sampleUserId, 33, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Reprocess_FailedDocument_QueuesItAgain_AndClearsResults()
     {
         _documents.Items.Add(new Document

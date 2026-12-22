@@ -11,6 +11,8 @@ export const listDocuments = () => api<DocumentListItem[]>('/api/documents');
 export const getDocument = (id: number) =>
     api<DocumentDetail>(`/api/documents/${id}`);
 
+export const documentFileUrl = (id: number) => `/api/documents/${id}/file`;
+
 export const uploadDocument = (file: File, folderId: number | null) => {
     const body = new FormData();
     body.append('file', file);

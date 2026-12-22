@@ -28,6 +28,24 @@ public class DocumentAccessTests(PostgresContainer postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Letter_OpensInTheBrowser()
+    {
+        var anna = await _app.SignedInBrowserAsync("anna@example.com");
+        var pdf = TestPdf.WithText();
+        var upload = await anna.PostAsync("/api/documents", Form("Bescheid für März.pdf", pdf));
+        var id = (await upload.Content.ReadFromJsonAsync<DocumentResponse>())!.Id;
+
+        var response = await anna.GetAsync($"/api/documents/{id}/file");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("inline", response.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.Equal("Bescheid für März.pdf", response.Content.Headers.ContentDisposition.FileNameStar);
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal(pdf, await response.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
     public async Task NonPdf_IsRejected()
     {
         var anna = await _app.SignedInBrowserAsync("anna@example.com");
@@ -47,6 +65,7 @@ public class DocumentAccessTests(PostgresContainer postgres) : IAsyncLifetime
 
         Assert.Empty((await ben.GetFromJsonAsync<List<DocumentResponse>>("/api/documents"))!);
         Assert.Equal(HttpStatusCode.NotFound, (await ben.GetAsync($"/api/documents/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await ben.GetAsync($"/api/documents/{id}/file")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ben.GetAsync($"/api/documents/{id}/chat")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ben.PostAsync($"/api/documents/{id}/reprocess", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ben.PostAsync($"/api/documents/{id}/summarize", null)).StatusCode);
@@ -60,6 +79,7 @@ public class DocumentAccessTests(PostgresContainer postgres) : IAsyncLifetime
     [Theory]
     [InlineData("GET", "/api/documents")]
     [InlineData("GET", "/api/documents/1")]
+    [InlineData("GET", "/api/documents/1/file")]
     [InlineData("POST", "/api/documents/1/chat")]
     [InlineData("GET", "/api/folders")]
     public async Task SignedOutRequests_Get401(string method, string url)

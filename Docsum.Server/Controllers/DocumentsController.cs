@@ -3,6 +3,7 @@ using Docsum.Application.Chat;
 using Docsum.Application.Documents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace Docsum.Server.Controllers;
 
@@ -22,6 +23,20 @@ public class DocumentsController(DocumentService documents, ChatService chat) : 
     {
         var doc = await documents.GetAsync(UserId, id, ct);
         return doc is null ? NotFound() : Ok(doc);
+    }
+
+    [HttpGet("{id:int}/file")]
+    public async Task<IActionResult> ViewFile(int id, CancellationToken ct)
+    {
+        var file = await documents.OpenFileAsync(UserId, id, ct);
+        if (file is null) return NotFound();
+
+        var disposition = new ContentDispositionHeaderValue("inline");
+        disposition.SetHttpFileName(file.FileName);
+        Response.Headers.ContentDisposition = disposition.ToString();
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "private, no-cache";
+        return File(file.Content, file.MediaType, enableRangeProcessing: true);
     }
 
     [HttpPost]

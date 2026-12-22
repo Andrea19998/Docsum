@@ -9,6 +9,7 @@ Upload a PDF, get a plain-language summary, and ask questions about what you nee
 - **Nested folders** — organise letters in a folder tree
 - **PDF upload** — validated by magic bytes, 10 MB limit, stored under server-generated names
 - **Background processing** — text extraction on upload, status transitions (`Uploaded → Processing → Done/Failed`)
+- **Letter view** — read the original PDF next to its summary and chat, or open it in a new tab
 - **AI summary** — short plain-language summary of each letter (optional, requires an API key)
 - **Scanned letters** — local OCR (Tesseract), optionally refined page by page by an AI vision model
 - **Document chat** — ask questions grounded in the letter text; conversation history is persisted
@@ -276,6 +277,7 @@ All document/folder/chat routes require the `auth_token` cookie.
 |---|---|---|
 | `GET` | `/api/documents` | list documents |
 | `GET` | `/api/documents/{id}` | detail incl. `summary`, `errorMessage`, `folderId` |
+| `GET` | `/api/documents/{id}/file` | the original PDF, shown inline in the browser |
 | `POST` | `/api/documents` | multipart: `file`, optional `folderId` |
 | `PATCH` | `/api/documents/{id}` | `{ folderId }` — move (`null` = root) |
 | `POST` | `/api/documents/{id}/summarize` | regenerate the summary with the configured AI |
@@ -312,7 +314,7 @@ dotnet test
 
 | Project | Kind | What it checks | Needs |
 |---|---|---|---|
-| `Docsum.Application.UnitTests` | unit | Business rules: auth, upload/move/delete/summarize, folders, chat, scan processing | nothing |
+| `Docsum.Application.UnitTests` | unit | Business rules: auth, upload/view/move/delete/summarize, folders, chat, scan processing | nothing |
 | `Docsum.Infrastructure.UnitTests` | unit | AI client payloads and retries, transcript cleanup, password hashing, leaked-password check, email tokens, SMTP sending and retries | nothing |
 | `Docsum.IntegrationTests` | integration | Migrations, sign-up/sign-in with real cookies and rate limiting, users can't reach each other's documents, upload → background processing, the vision upgrade's safe save | Docker or Podman |
 
