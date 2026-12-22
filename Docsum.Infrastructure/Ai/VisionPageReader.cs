@@ -27,6 +27,14 @@ public class VisionPageReader : IVisionReader
         You also get text that a traditional OCR engine read from the same page. It is often right about individual letters (names, words) but garbles digits, symbols and layout, and includes junk from logos and stamps. Use it as a second opinion for the spelling of words and names. Never take digits, dates, amounts, IBANs or reference numbers from the OCR text: read every digit yourself from the image. Where the image and the OCR text disagree, trust the image.
         """;
 
+    private const string PhotoPrompt =
+        """
+
+        This image is a photo or screenshot the user took, often of a form that is not filled in yet.
+        - Write each empty field as its label followed by ____ and keep the numbering of the fields. Never fill in a field yourself.
+        - If the image contains no text, describe in one or two sentences what it shows, starting with "(photo)".
+        """;
+
     private readonly VisionOptions _options;
     private readonly OpenAiChatCompletion _client;
     private readonly ILogger<VisionPageReader> _logger;
@@ -59,13 +67,7 @@ public class VisionPageReader : IVisionReader
         using var pages = await PdfPageRenderer.RenderAsync(pdf, _options.PdftoppmPath, _options.Dpi,
             _options.MaxPages, TimeSpan.FromSeconds(_options.TimeoutSeconds), ct);
 
-        var call = new ChatCallOptions(
-            Temperature: 0,
-            MaxOutputTokens: _options.MaxOutputTokens,
-            MaxAttempts: 3,
-            MaxRetryDelay: TimeSpan.FromSeconds(_options.MaxRateLimitWaitSeconds),
-            DefaultRetryDelay: TimeSpan.FromSeconds(60));
-
+        var call = CallOptions();
         var results = new List<string?>();
         for (var i = 0; i < pages.Files.Count; i++)
         {
@@ -86,17 +88,48 @@ public class VisionPageReader : IVisionReader
         return results;
     }
 
+    public async Task<string?> ReadImageAsync(ChatImage image, string? ocrText, CancellationToken ct)
+    {
+        try
+        {
+            var reply = await TranscribeAsync(image, SystemPrompt + PhotoPrompt, ocrText, CallOptions(), ct);
+            var text = TranscriptCleanup.Clean(reply.Content, out var removedRepetition);
+            if (!reply.Truncated || removedRepetition) return text;
+
+            _logger.LogInformation("Reading a chat photo hit the output limit.");
+            return string.IsNullOrWhiteSpace(ocrText)
+                ? text + "\n[the rest of the image was not read]"
+                : ocrText;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Reading a chat photo with the vision model failed.");
+            throw;
+        }
+    }
+
+    private ChatCallOptions CallOptions() => new(
+        Temperature: 0,
+        MaxOutputTokens: _options.MaxOutputTokens,
+        MaxAttempts: 3,
+        MaxRetryDelay: TimeSpan.FromSeconds(_options.MaxRateLimitWaitSeconds),
+        DefaultRetryDelay: TimeSpan.FromSeconds(60));
+
+    private Task<ChatReply> TranscribeAsync(
+        ChatImage image, string prompt, string? ocrHint, ChatCallOptions call, CancellationToken ct)
+    {
+        var hasHint = !string.IsNullOrWhiteSpace(ocrHint);
+        var instruction = hasHint
+            ? $"OCR text of this page (may contain errors):\n<ocr>\n{ocrHint}\n</ocr>\nTranscribe this page."
+            : "Transcribe this page.";
+        return _client.CompleteAsync(hasHint ? prompt + OcrHintPrompt : prompt,
+            [new ChatTurn("user", instruction, [image])], call, ct);
+    }
+
     private async Task<string?> ReadPageAsync(string imagePath, string? ocrHint, ChatCallOptions call, CancellationToken ct)
     {
         var image = new ChatImage(await File.ReadAllBytesAsync(imagePath, ct), "image/png");
-        var instruction = ocrHint is null
-            ? "Transcribe this page."
-            : $"OCR text of this page (may contain errors):\n<ocr>\n{ocrHint}\n</ocr>\nTranscribe this page.";
-
-        var reply = await _client.CompleteAsync(
-            ocrHint is null ? SystemPrompt : SystemPrompt + OcrHintPrompt,
-            [new ChatTurn("user", instruction, [image])],
-            call, ct);
+        var reply = await TranscribeAsync(image, SystemPrompt, ocrHint, call, ct);
 
         var text = TranscriptCleanup.Clean(reply.Content, out var removedRepetition);
 

@@ -8,6 +8,7 @@ public class DocumentService(
     IDocumentRepository documents,
     IFileStorage storage,
     IFolderRepository folders,
+    IChatMessageRepository messages,
     IDocumentSummarizer summarizer)
 {
     public const long MaxSizeBytes = 10 * 1024 * 1024;
@@ -150,7 +151,9 @@ public class DocumentService(
         var document = await documents.GetAsync(userId, documentId, ct);
         if (document is null) return false;
 
-        await storage.DeleteAsync(document.StoredFileName, ct);
+        var attachments = await messages.ListAttachmentFilesAsync(documentId, ct);
+        foreach (var file in attachments.Prepend(document.StoredFileName))
+            await storage.DeleteAsync(file, ct);
         await documents.DeleteAsync(document, ct);
         return true;
     }

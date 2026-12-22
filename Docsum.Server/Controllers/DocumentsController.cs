@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Docsum.Application.Chat;
+using Docsum.Application.Common;
 using Docsum.Application.Documents;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,18 +27,8 @@ public class DocumentsController(DocumentService documents, ChatService chat) : 
     }
 
     [HttpGet("{id:int}/file")]
-    public async Task<IActionResult> ViewFile(int id, CancellationToken ct)
-    {
-        var file = await documents.OpenFileAsync(UserId, id, ct);
-        if (file is null) return NotFound();
-
-        var disposition = new ContentDispositionHeaderValue("inline");
-        disposition.SetHttpFileName(file.FileName);
-        Response.Headers.ContentDisposition = disposition.ToString();
-        Response.Headers.XContentTypeOptions = "nosniff";
-        Response.Headers.CacheControl = "private, no-cache";
-        return File(file.Content, file.MediaType, enableRangeProcessing: true);
-    }
+    public async Task<IActionResult> ViewFile(int id, CancellationToken ct) =>
+        Inline(await documents.OpenFileAsync(UserId, id, ct));
 
     [HttpPost]
     [RequestSizeLimit(DocumentService.MaxSizeBytes + 1024 * 1024)]
@@ -102,18 +93,44 @@ public class DocumentsController(DocumentService documents, ChatService chat) : 
     }
 
     [HttpPost("{id:int}/chat")]
-    public async Task<IActionResult> Ask(int id, AskRequest req, CancellationToken ct)
+    [RequestSizeLimit(ChatService.MaxFiles * ChatAttachmentReader.MaxPdfBytes + 1024 * 1024)]
+    public async Task<IActionResult> Ask(
+        int id, [FromForm] string? question, [FromForm] List<IFormFile>? files, CancellationToken ct)
     {
-        var outcome = await chat.AskAsync(UserId, id, req, ct);
+        var contents = new List<ChatFile>();
+        foreach (var file in files ?? [])
+        {
+            using var buffer = new MemoryStream();
+            await file.CopyToAsync(buffer, ct);
+            contents.Add(new ChatFile(file.FileName, buffer.ToArray()));
+        }
+
+        var outcome = await chat.AskAsync(UserId, id, new AskRequest(question ?? string.Empty, contents), ct);
         if (outcome.Success) return Ok(outcome.Value);
 
         return outcome.Error switch
         {
             ChatError.NotFound => NotFound(),
             ChatError.Invalid or ChatError.NotReady => BadRequest(new { error = outcome.Message }),
-            ChatError.NoText => UnprocessableEntity(new { error = outcome.Message }),
+            ChatError.NoText or ChatError.Unreadable => UnprocessableEntity(new { error = outcome.Message }),
             ChatError.AiUnavailable => StatusCode(503, new { error = outcome.Message }),
             _ => StatusCode(500, new { error = "Unexpected error." })
         };
+    }
+
+    [HttpGet("{id:int}/chat/attachments/{attachmentId:int}")]
+    public async Task<IActionResult> ViewAttachment(int id, int attachmentId, CancellationToken ct) =>
+        Inline(await chat.OpenAttachmentAsync(UserId, id, attachmentId, ct));
+
+    private IActionResult Inline(StoredFile? file)
+    {
+        if (file is null) return NotFound();
+
+        var disposition = new ContentDispositionHeaderValue("inline");
+        disposition.SetHttpFileName(file.FileName);
+        Response.Headers.ContentDisposition = disposition.ToString();
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "private, no-cache";
+        return File(file.Content, file.MediaType, enableRangeProcessing: true);
     }
 }

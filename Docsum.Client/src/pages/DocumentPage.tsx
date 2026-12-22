@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ExternalLink, Eye, EyeOff, LoaderCircle, RotateCcw, ScanText, Trash2 } from 'lucide-react';
 import Markdown from '../components/Markdown.tsx';
+import AnswerPending from '../documents/AnswerPending.tsx';
 import { documentFileUrl } from '../documents/api.ts';
+import ChatComposer from '../documents/ChatComposer.tsx';
+import MessageAttachments from '../documents/MessageAttachments.tsx';
 import StatusBadge from '../documents/StatusBadge.tsx';
 import {
     useAskDocument,
@@ -33,21 +36,11 @@ function DocumentPage() {
     const resummarize = useSummarizeDocument(id);
     const reprocess = useReprocessDocument(id);
 
-    const [question, setQuestion] = useState('');
     const [openLetters, setOpenLetters] = useState<number[]>([]);
     const showLetter = openLetters.includes(id);
 
     const doc = document.data;
     const canChat = doc?.status === 'Done';
-
-    const send = (text: string) => {
-        const trimmed = text.trim();
-        if (!trimmed || ask.isPending || !canChat) return;
-
-        ask.mutate(trimmed, {
-            onSuccess: () => setQuestion(''),
-        });
-    };
 
     const toggleLetter = () =>
         setOpenLetters((open) =>
@@ -245,7 +238,7 @@ function DocumentPage() {
                                                             type="button"
                                                             className={styles.suggestion}
                                                             disabled={ask.isPending}
-                                                            onClick={() => send(suggestion)}
+                                                            onClick={() => ask.mutate({ question: suggestion, files: [] })}
                                                         >
                                                             {suggestion}
                                                         </button>
@@ -260,6 +253,7 @@ function DocumentPage() {
                                             key={message.id}
                                             className={message.role === 'user' ? styles.userMessage : styles.assistantMessage}
                                         >
+                                            <MessageAttachments documentId={id} attachments={message.attachments} />
                                             {message.role === 'user'
                                                 ? message.content
                                                 : <Markdown>{message.content}</Markdown>}
@@ -268,48 +262,29 @@ function DocumentPage() {
 
                                     {ask.isPending && (
                                         <div className={styles.assistantMessage}>
-                                            <span className={styles.thinking}>Thinking...</span>
+                                            <span className={styles.thinking}>
+                                                <AnswerPending readingFiles={ask.variables.files.length > 0} />
+                                            </span>
                                         </div>
                                     )}
                                 </div>
 
                                 {ask.isError && <p className={styles.error}>{ask.error.message}</p>}
 
-                                <form
-                                    className={styles.composer}
-                                    onSubmit={(e) => {
-                                        e.preventDefault();
-                                        send(question);
-                                    }}
-                                >
-                                    <textarea
-                                        value={question}
-                                        rows={2}
-                                        maxLength={2000}
-                                        placeholder={canChat
-                                            ? 'Ask about deadlines, amounts, or what to do next...'
-                                            : doc.status === 'Failed'
-                                                ? 'Chat is unavailable: this letter has no readable text.'
-                                                : 'Waiting for the document to be processed...'}
-                                        disabled={!canChat || ask.isPending}
-                                        onChange={(e) => setQuestion(e.target.value)}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter' && !e.shiftKey) {
-                                                e.preventDefault();
-                                                send(question);
-                                            }
-                                        }}
-                                    />
-                                    <button
-                                        type="submit"
-                                        className={styles.sendButton}
-                                        disabled={!canChat || ask.isPending || !question.trim()}
-                                    >
-                                        {ask.isPending ? 'Sending...' : 'Send'}
-                                    </button>
-                                </form>
+                                <ChatComposer
+                                    key={id}
+                                    disabled={!canChat}
+                                    pending={ask.isPending}
+                                    placeholder={canChat
+                                        ? 'Ask about deadlines, amounts, or attach a form you need help with...'
+                                        : doc.status === 'Failed'
+                                            ? 'Chat is unavailable: this letter has no readable text.'
+                                            : 'Waiting for the document to be processed...'}
+                                    onSend={(question, files) => ask.mutateAsync({ question, files })}
+                                />
                                 <p className={styles.disclaimer}>
-                                    Answers are generated from the letter text and are not legal advice.
+                                    Answers are AI-generated and not legal advice. The letter text and the files you attach are
+                                    sent to the configured AI provider.
                                 </p>
                             </section>
                         </div>

@@ -40,6 +40,9 @@ public class NoOcrEngine : IOcrEngine
 
     public Task<IReadOnlyList<string>> RecognizeAsync(Stream pdf, CancellationToken ct) =>
         throw new InvalidOperationException("OCR is switched off in integration tests.");
+
+    public Task<string> RecognizeImageAsync(ChatImage image, CancellationToken ct) =>
+        throw new InvalidOperationException("OCR is switched off in integration tests.");
 }
 
 public class ControllableVisionReader : IVisionReader
@@ -57,6 +60,9 @@ public class ControllableVisionReader : IVisionReader
         await Gate.Task.WaitAsync(ct);
         return Pages;
     }
+
+    public Task<string?> ReadImageAsync(ChatImage image, string? ocrText, CancellationToken ct) =>
+        Task.FromResult<string?>("1. Familienname ____");
 
     private static TaskCompletionSource Open()
     {
@@ -84,4 +90,12 @@ public class LogCapture : ILoggerProvider
             if (IsEnabled(logLevel)) messages.Enqueue(formatter(state, exception));
         }
     }
+}
+
+public class EchoChatCompletion : IChatCompletion
+{
+    public bool IsConfigured => true;
+
+    public Task<string> CompleteAsync(string systemPrompt, IReadOnlyList<ChatTurn> messages, CancellationToken ct) =>
+        Task.FromResult($"Answer to: {messages[^1].Content}\n{systemPrompt}");
 }

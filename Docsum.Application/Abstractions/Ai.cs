@@ -26,6 +26,8 @@ public interface IOcrEngine
     bool IsAvailable { get; }
 
     Task<IReadOnlyList<string>> RecognizeAsync(Stream pdf, CancellationToken ct);
+
+    Task<string> RecognizeImageAsync(ChatImage image, CancellationToken ct);
 }
 
 public interface IVisionReader
@@ -33,6 +35,8 @@ public interface IVisionReader
     bool IsAvailable { get; }
 
     Task<IReadOnlyList<string?>> ReadAsync(Stream pdf, IReadOnlyList<string> ocrPages, CancellationToken ct);
+
+    Task<string?> ReadImageAsync(ChatImage image, string? ocrText, CancellationToken ct);
 }
 
 public interface IDocumentSummarizer

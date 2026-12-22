@@ -50,26 +50,28 @@ public class OpenAiChatCompletionTests
     [Fact]
     public async Task CompleteAsync_DoesNotRetry_WhenRetryAfterIsTooLong()
     {
-        var stub = new StubHandler(StubHandler.RateLimited(TimeSpan.FromSeconds(60)));
+        var stub = new StubHandler(StubHandler.RateLimited(TimeSpan.FromMinutes(10)));
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Complete(Create(stub)));
 
         Assert.Contains("429", ex.Message);
-        Assert.Contains("Rate limit reached", ex.Message);
+        Assert.Contains("in about 10 minutes", ex.Message);
+        Assert.DoesNotContain("Rate limit reached", ex.Message);
         Assert.Equal(1, stub.Calls);
     }
 
     [Fact]
-    public async Task CompleteAsync_GivesUp_AfterSecondRateLimit()
+    public async Task CompleteAsync_GivesUp_AfterThirdRateLimit()
     {
         var stub = new StubHandler(
+            StubHandler.RateLimited(TimeSpan.Zero),
             StubHandler.RateLimited(TimeSpan.Zero),
             StubHandler.RateLimited(TimeSpan.Zero));
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Complete(Create(stub)));
 
         Assert.Contains("429", ex.Message);
-        Assert.Equal(2, stub.Calls);
+        Assert.Equal(3, stub.Calls);
     }
 
     [Fact]

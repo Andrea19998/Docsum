@@ -27,13 +27,32 @@ public class TesseractOcrEngine : IOcrEngine
         var texts = new List<string>();
         foreach (var page in pages.Files)
         {
-            var text = await ProcessRunner.RunAsync(_options.TesseractPath,
-                [page, "stdout", "-l", _options.Languages],
-                TimeSpan.FromSeconds(_options.PageTimeoutSeconds), ct);
-            texts.Add(text.Trim());
+            texts.Add(await RecognizeFileAsync(page, ct));
         }
 
         return texts;
+    }
+
+    public async Task<string> RecognizeImageAsync(ChatImage image, CancellationToken ct)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"docsum-{Guid.NewGuid():N}");
+        try
+        {
+            await File.WriteAllBytesAsync(path, image.Data, ct);
+            return await RecognizeFileAsync(path, ct);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private async Task<string> RecognizeFileAsync(string path, CancellationToken ct)
+    {
+        var text = await ProcessRunner.RunAsync(_options.TesseractPath,
+            [path, "stdout", "-l", _options.Languages],
+            TimeSpan.FromSeconds(_options.PageTimeoutSeconds), ct);
+        return text.Trim();
     }
 
     private bool CheckAvailability()

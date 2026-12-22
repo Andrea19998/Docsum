@@ -11,7 +11,7 @@ namespace Docsum.Infrastructure.Ai;
 public record ChatCallOptions(
     double Temperature = 0.2,
     int? MaxOutputTokens = null,
-    int MaxAttempts = 2,
+    int MaxAttempts = 3,
     TimeSpan? MaxRetryDelay = null,
     TimeSpan? DefaultRetryDelay = null);
 
@@ -19,8 +19,9 @@ public record ChatReply(string Content, bool Truncated);
 
 public class OpenAiChatCompletion(HttpClient http, IOptions<AiOptions> options) : IChatCompletion
 {
-    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan DefaultRetryDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan RetryMargin = TimeSpan.FromSeconds(1);
 
     private static readonly JsonSerializerOptions JsonOptions =
         new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
@@ -64,12 +65,14 @@ public class OpenAiChatCompletion(HttpClient http, IOptions<AiOptions> options) 
                     var delay = RetryDelay(response, call.DefaultRetryDelay ?? DefaultRetryDelay);
                     if (delay <= (call.MaxRetryDelay ?? MaxRetryDelay))
                     {
-                        await Task.Delay(delay, ct);
+                        await Task.Delay(delay > TimeSpan.Zero ? delay + RetryMargin : delay, ct);
                         continue;
                     }
                 }
 
-                throw new InvalidOperationException(Describe(response.StatusCode, body));
+                throw new InvalidOperationException(response.StatusCode == HttpStatusCode.TooManyRequests
+                    ? DescribeRateLimit(response)
+                    : Describe(response.StatusCode, body));
             }
         }
     }
@@ -143,6 +146,18 @@ public class OpenAiChatCompletion(HttpClient http, IOptions<AiOptions> options) 
         return fallback;
     }
 
+    private static string DescribeRateLimit(HttpResponseMessage response)
+    {
+        var wait = RetryDelay(response, TimeSpan.Zero);
+        var when = wait.TotalSeconds switch
+        {
+            < 1 => "shortly",
+            < 90 => $"in about {Math.Ceiling(wait.TotalSeconds)} seconds",
+            _ => $"in about {Math.Ceiling(wait.TotalMinutes)} minutes"
+        };
+        return $"The AI provider's request limit is used up for now (429). Try again {when}.";
+    }
+
     private string Describe(HttpStatusCode status, string body)
     {
         var detail = ProviderMessage(body);
@@ -156,8 +171,6 @@ public class OpenAiChatCompletion(HttpClient http, IOptions<AiOptions> options) 
             HttpStatusCode.NotFound =>
                 $"The AI model '{Options.Model}' is not available (404). Check {Options.SectionLabel}:Model — " +
                 $"GET {Options.BaseUrl.TrimEnd('/')}/models lists the models your key can use.{suffix}",
-            HttpStatusCode.TooManyRequests =>
-                $"The AI provider is rate-limiting requests (429). Try again shortly.{suffix}",
             HttpStatusCode.BadRequest =>
                 $"The AI provider rejected the request (400).{suffix}",
             _ => $"The AI provider returned {(int)status}.{suffix}"

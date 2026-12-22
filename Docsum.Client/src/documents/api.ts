@@ -13,6 +13,9 @@ export const getDocument = (id: number) =>
 
 export const documentFileUrl = (id: number) => `/api/documents/${id}/file`;
 
+export const chatAttachmentUrl = (id: number, attachmentId: number) =>
+    `/api/documents/${id}/chat/attachments/${attachmentId}`;
+
 export const uploadDocument = (file: File, folderId: number | null) => {
     const body = new FormData();
     body.append('file', file);
@@ -39,9 +42,9 @@ export const reprocessDocument = (id: number) =>
 export const getChatHistory = (id: number) =>
     api<ChatMessage[]>(`/api/documents/${id}/chat`);
 
-export const askDocument = (id: number, question: string) =>
-    api<ChatExchange>(`/api/documents/${id}/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question }),
-    });
+export const askDocument = (id: number, question: string, files: File[]) => {
+    const body = new FormData();
+    body.append('question', question);
+    files.forEach((file) => body.append('files', file));
+    return api<ChatExchange>(`/api/documents/${id}/chat`, { method: 'POST', body });
+};

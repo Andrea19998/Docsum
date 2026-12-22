@@ -10,11 +10,12 @@ public class DocumentServiceTests
     private readonly FakeFileStorage _storage = new();
     private readonly FakeFolderRepository _folders = new();
     private readonly FakeDocumentSummarizer _summarizer = new();
+    private readonly FakeChatMessageRepository _messages = new();
     private readonly DocumentService _sut;
 
     public DocumentServiceTests()
     {
-        _sut = new DocumentService(_documents, _storage, _folders, _summarizer);
+        _sut = new DocumentService(_documents, _storage, _folders, _messages, _summarizer);
     }
 
     private static MemoryStream Pdf() => new("%PDF-1.7 fake content"u8.ToArray());
@@ -224,6 +225,20 @@ public class DocumentServiceTests
 
         Assert.Equal(SummarizeError.NoText, outcome.Error);
         Assert.Equal(DocumentProcessor.OcrUnavailableMessage, outcome.Message);
+    }
+
+    [Fact]
+    public async Task Delete_RemovesTheLetterAndItsChatFiles()
+    {
+        _documents.Items.Add(new Document { Id = 30, UserId = _sampleUserId, StoredFileName = "letter.pdf" });
+        _documents.Items.Add(new Document { Id = 31, UserId = _sampleUserId, StoredFileName = "other.pdf" });
+        _messages.Items.Add(new ChatMessage { DocumentId = 30, Attachments = [new ChatAttachment { StoredFileName = "form.jpg" }] });
+        _messages.Items.Add(new ChatMessage { DocumentId = 31, Attachments = [new ChatAttachment { StoredFileName = "keep.jpg" }] });
+        foreach (var name in new[] { "letter.pdf", "other.pdf", "form.jpg", "keep.jpg" }) _storage.Files[name] = [1];
+
+        Assert.True(await _sut.DeleteAsync(_sampleUserId, 30, CancellationToken.None));
+
+        Assert.Equal(["keep.jpg", "other.pdf"], _storage.Files.Keys.Order());
     }
 
     [Fact]

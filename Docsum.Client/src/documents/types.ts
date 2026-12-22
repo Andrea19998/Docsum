@@ -19,6 +19,12 @@ export type DocumentDetail = DocumentListItem & {
     visionPending: boolean;
 };
 
+export type ChatAttachment = {
+    id: number;
+    fileName: string;
+    mediaType: string;
+};
+
 export type ChatRole = 'user' | 'assistant';
 
 export type ChatMessage = {
@@ -26,6 +32,7 @@ export type ChatMessage = {
     role: ChatRole;
     content: string;
     createdAt: string;
+    attachments: ChatAttachment[];
 };
 
 export type ChatExchange = {

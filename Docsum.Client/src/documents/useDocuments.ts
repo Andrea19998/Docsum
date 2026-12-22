@@ -131,7 +131,7 @@ export function useAskDocument(id: number) {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: (question: string) => askDocument(id, question),
+        mutationFn: ({ question, files }: { question: string; files: File[] }) => askDocument(id, question, files),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ['documents', id, 'chat'] }),
     });
 }

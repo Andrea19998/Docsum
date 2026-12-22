@@ -12,7 +12,7 @@ Upload a PDF, get a plain-language summary, and ask questions about what you nee
 - **Letter view** — read the original PDF next to its summary and chat, or open it in a new tab
 - **AI summary** — short plain-language summary of each letter (optional, requires an API key)
 - **Scanned letters** — local OCR (Tesseract), optionally refined page by page by an AI vision model
-- **Document chat** — ask questions grounded in the letter text; conversation history is persisted
+- **Document chat** — ask questions grounded in the letter text, and attach photos or PDFs of forms for help filling them in; conversation history is persisted
 - **Move / delete** — move documents between folders, delete documents and folders safely
 
 ## Tech stack
@@ -120,7 +120,7 @@ stays `null` and chat returns `503`. Once a key is configured, open a document a
 **Generate summary** (or `POST /api/documents/{id}/summarize`) to summarize documents
 that were processed earlier.
 
-> **Privacy:** letters are sent to the configured provider when summaries or chat
+> **Privacy:** letters and files attached in the chat are sent to the configured provider when summaries or chat
 > answers are generated. These are often sensitive tax/insurance documents. Use a
 > provider with appropriate data-processing terms, or a self-hosted model.
 
@@ -282,14 +282,23 @@ All document/folder/chat routes require the `auth_token` cookie.
 | `PATCH` | `/api/documents/{id}` | `{ folderId }` — move (`null` = root) |
 | `POST` | `/api/documents/{id}/summarize` | regenerate the summary with the configured AI |
 | `POST` | `/api/documents/{id}/reprocess` | run text extraction/OCR and summary again |
-| `DELETE` | `/api/documents/{id}` | removes DB row and stored file |
+| `DELETE` | `/api/documents/{id}` | removes DB row, stored file and chat attachments |
 
 ### Chat
 
 | Method | Route | Description |
 |---|---|---|
 | `GET` | `/api/documents/{id}/chat` | full conversation history |
-| `POST` | `/api/documents/{id}/chat` | `{ question }` → `{ user, assistant }` |
+| `POST` | `/api/documents/{id}/chat` | multipart: `question`, optional `files` (up to 3) → `{ user, assistant }` |
+| `GET` | `/api/documents/{id}/chat/attachments/{attachmentId}` | an attached file, shown inline |
+
+**Chat attachments:** photos (JPG, PNG, WebP; up to 3 MB, and the page shrinks them
+first, which also removes location data) and PDFs (up to 10 MB), e.g. a form you need
+help with. Each file is turned into text once and kept with the conversation, so later questions still
+know it. Photos are read by the vision model with Tesseract as a hint and fallback; PDFs use their text
+layer, or Tesseract for scans. Photos share the vision model's rate limit with scan processing, so on
+Groq's free plan they can take a minute or two. If the chat model's own per-minute limit is used up, the
+answer waits for up to a minute instead of failing.
 
 ### Example
 
@@ -301,8 +310,7 @@ curl -c cookies.txt -X POST http://localhost:5119/api/auth/login \
 curl -b cookies.txt -F "file=@letter.pdf;type=application/pdf" \
   http://localhost:5119/api/documents
 
-curl -b cookies.txt -H "Content-Type: application/json" \
-  -d '{"question":"What is the deadline?"}' \
+curl -b cookies.txt -F "question=What goes in each field?" -F "files=@form.jpg" \
   http://localhost:5119/api/documents/1/chat
 ```
 
@@ -316,7 +324,7 @@ dotnet test
 |---|---|---|---|
 | `Docsum.Application.UnitTests` | unit | Business rules: auth, upload/view/move/delete/summarize, folders, chat, scan processing | nothing |
 | `Docsum.Infrastructure.UnitTests` | unit | AI client payloads and retries, transcript cleanup, password hashing, leaked-password check, email tokens, SMTP sending and retries | nothing |
-| `Docsum.IntegrationTests` | integration | Migrations, sign-up/sign-in with real cookies and rate limiting, users can't reach each other's documents, upload → background processing, the vision upgrade's safe save | Docker or Podman |
+| `Docsum.IntegrationTests` | integration | Migrations, sign-up/sign-in with real cookies and rate limiting, users can't reach each other's documents, chat attachments, upload → background processing, the vision upgrade's safe save | Docker or Podman |
 
 The integration tests start the real API in memory (`WebApplicationFactory`) and a PostgreSQL
 container (Testcontainers), with a fresh database per test. Only the outside world is faked:

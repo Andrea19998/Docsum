@@ -40,6 +40,7 @@ public sealed partial class DocsumApp(string connectionString) : WebApplicationF
             services.AddSingleton<IBreachedPasswordChecker, FixedBreachedPasswordChecker>();
             services.AddSingleton<IDocumentSummarizer, FixedSummarizer>();
             services.AddSingleton<IOcrEngine, NoOcrEngine>();
+            services.AddSingleton<IChatCompletion, EchoChatCompletion>();
             services.AddSingleton<IVisionReader>(Vision);
         });
     }

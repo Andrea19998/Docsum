@@ -27,6 +27,7 @@ builder.Services.AddSingleton(new AuthOptions(
 builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<DocumentProcessor>();
 builder.Services.AddScoped<FolderService>();
+builder.Services.AddScoped<ChatAttachmentReader>();
 builder.Services.AddScoped<ChatService>();
 
 var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

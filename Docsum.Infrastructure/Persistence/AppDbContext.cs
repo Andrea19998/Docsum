@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Folder> Folders => Set<Folder>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<ChatAttachment> ChatAttachments => Set<ChatAttachment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -65,6 +66,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             e.Property(m => m.Content).IsRequired();
             e.HasIndex(m => new { m.DocumentId, m.CreatedAt });
+        });
+
+        modelBuilder.Entity<ChatAttachment>(e =>
+        {
+            e.HasOne(a => a.ChatMessage).WithMany(m => m.Attachments).HasForeignKey(a => a.ChatMessageId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.Property(a => a.FileName).HasMaxLength(255);
+            e.Property(a => a.StoredFileName).HasMaxLength(100);
+            e.Property(a => a.MediaType).HasMaxLength(50);
         });
     }
 }

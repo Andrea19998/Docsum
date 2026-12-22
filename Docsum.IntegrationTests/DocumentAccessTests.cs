@@ -80,6 +80,7 @@ public class DocumentAccessTests(PostgresContainer postgres) : IAsyncLifetime
     [InlineData("GET", "/api/documents")]
     [InlineData("GET", "/api/documents/1")]
     [InlineData("GET", "/api/documents/1/file")]
+    [InlineData("GET", "/api/documents/1/chat/attachments/1")]
     [InlineData("POST", "/api/documents/1/chat")]
     [InlineData("GET", "/api/folders")]
     public async Task SignedOutRequests_Get401(string method, string url)

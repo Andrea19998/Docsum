@@ -148,3 +148,31 @@ public class AiDocumentSummarizerTests
         Assert.Equal(expectWarning, chat.SystemPrompt.Contains("never mention OCR"));
     }
 }
+
+public class VisionPhotoTests
+{
+    private const string Body =
+        """{"choices":[{"finish_reason":"FINISH","message":{"role":"assistant","content":"1. Aktenzeichen ____"}}]}""";
+
+    [Theory]
+    [InlineData("stop", "1. Aktenzeicben", "1. Aktenzeichen ____")]
+    [InlineData("length", "1. Aktenzeicben\n40. Unterschrift", "1. Aktenzeicben\n40. Unterschrift")]
+    [InlineData("length", null, "1. Aktenzeichen ____\n[the rest of the image was not read]")]
+    public async Task ReadImage_UsesTheOcrText_WhenTheAnswerIsCutOff(string finish, string? ocrText, string expected)
+    {
+        var handler = new StubHandler(StubHandler.Json(HttpStatusCode.OK, Body.Replace("FINISH", finish)));
+        var reader = new VisionPageReader(new HttpClient(handler),
+            Options.Create(new VisionOptions { Model = "vision-model" }),
+            Options.Create(new AiOptions { BaseUrl = "https://ai.test/v1", Model = "text-model", ApiKey = "key" }),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<VisionPageReader>.Instance);
+
+        var text = await reader.ReadImageAsync(new ChatImage([1, 2, 3], "image/jpeg"), ocrText, default);
+
+        Assert.Equal(expected, text);
+        var request = Assert.Single(handler.RequestBodies);
+        Assert.Contains("data:image/jpeg;base64,AQID", request);
+        Assert.Equal(ocrText is not null, request.Contains("1. Aktenzeicben"));
+        Assert.Contains("vision-model", request);
+        Assert.Contains("Never fill in a field yourself", request);
+    }
+}
