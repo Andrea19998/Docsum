@@ -1,9 +1,5 @@
 namespace Docsum.Domain;
 
-/// <summary>
-/// Links a user to an external identity. ProviderKey is the provider's stable subject id ("sub"),
-/// never the email: emails can change at the provider, ids cannot.
-/// </summary>
 public class ExternalLogin
 {
     public int Id { get; set; }

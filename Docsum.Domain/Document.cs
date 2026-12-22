@@ -2,8 +2,6 @@ namespace Docsum.Domain;
 
 public enum DocumentStatus { Uploaded, Processing, Done, Failed }
 
-/// <summary>Where <see cref="Document.ExtractedText"/> came from. OCR text may contain recognition errors.</summary>
-/// <summary>How the text was obtained. Ocr = Tesseract only; Vision = read by an AI vision model (with Tesseract as a hint).</summary>
 public enum TextSource { PdfText, Ocr, Vision }
 
 public class Document
