@@ -5,7 +5,7 @@ Upload a PDF, get a plain-language summary, and ask questions about what you nee
 
 ## Features
 
-- **Authentication** — email + password with email confirmation, or "Continue with Google"; HttpOnly session cookie, rate-limited auth endpoints
+- **Authentication** — email + password with email confirmation and password reset, or "Continue with Google"; HttpOnly session cookie, rate-limited auth endpoints
 - **Nested folders** — organise letters in a folder tree
 - **PDF upload** — validated by magic bytes, 10 MB limit, stored under server-generated names
 - **Background processing** — text extraction on upload, status transitions (`Uploaded → Processing → Done/Failed`)
@@ -128,14 +128,19 @@ that were processed earlier.
 
 - **Passwords:** 15–64 characters, no composition rules (NIST SP 800-63B). Hashed with BCrypt;
   input over BCrypt's 72-byte limit is rejected rather than silently truncated.
-- **Leaked passwords** are rejected at sign-up, using the free
+- **Leaked passwords** are rejected at sign-up and password reset, using the free
   [Pwned Passwords](https://haveibeenpwned.com/Passwords) API. Neither the password nor its full hash
   leaves the server: only the first 5 of 40 characters of its SHA-1 hash are sent, the API returns every
   known hash with that beginning, and the server looks for a match itself. If the API doesn't answer
-  within 3 seconds, sign-up continues without the check and a warning is logged.
+  within 3 seconds, the request continues without the check and a warning is logged.
 - **Email confirmation:** new password accounts must open a signed link (24 h, single use) before
   signing in. Registering an address that already has an account gives the same answer and emails
   the owner instead, so the form can't be used to discover who has an account.
+- **Password reset:** "Forgot password?" emails a signed link (1 h, works until the password changes).
+  The answer is the same whether or not the address has an account. The link also confirms the address,
+  and lets someone who signed up with Google add a password. The owner gets an email after every change.
+- **Sessions:** the cookie is checked against the account on every request, so a new password signs out
+  all other devices at once.
 - **Rate limit:** 10 auth requests per minute per IP (`429` after that).
 - **Emails:** sent over SMTP by a background worker with retries, so sign-up never waits for the mail
   server. Until `Smtp:UserName` and `Smtp:Password` are set, emails are written to the API log instead
@@ -256,6 +261,8 @@ All document/folder/chat routes require the `auth_token` cookie.
 | `POST` | `/api/auth/register` | `{ email, password }` → `202`, sends confirmation email |
 | `POST` | `/api/auth/verify-email` | `{ token }`, sets cookie (`409` if already confirmed) |
 | `POST` | `/api/auth/resend-verification` | `{ email }` → always `202` |
+| `POST` | `/api/auth/forgot-password` | `{ email }` → always `202`, sends a reset link if the account exists |
+| `POST` | `/api/auth/reset-password` | `{ token, password }`, sets cookie, signs out other devices (`410` for a bad link) |
 | `POST` | `/api/auth/login` | `{ email, password }`, sets cookie (`403` until email is confirmed) |
 | `GET` | `/api/auth/providers` | `{ google }`: which external sign-ins are configured |
 | `GET` | `/api/auth/external/google` | browser navigation: starts Google sign-in |

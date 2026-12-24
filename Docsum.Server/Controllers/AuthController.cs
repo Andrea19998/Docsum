@@ -37,7 +37,7 @@ public class AuthController(AuthService auth, IConfiguration config) : Controlle
         var result = await auth.LoginAsync(req, ct);
         return result.Error switch
         {
-            AuthError.None => await SignInAsync(result.User!),
+            AuthError.None => await SignInAsync(result),
             AuthError.EmailNotConfirmed => StatusCode(403, new { error = result.Message, code = "email_not_confirmed" }),
             _ => Unauthorized(new { error = result.Message })
         };
@@ -50,7 +50,7 @@ public class AuthController(AuthService auth, IConfiguration config) : Controlle
         var result = await auth.VerifyEmailAsync(req, ct);
         return result.Error switch
         {
-            AuthError.None => await SignInAsync(result.User!),
+            AuthError.None => await SignInAsync(result),
             AuthError.AlreadyConfirmed => Conflict(new { error = result.Message, code = "already_confirmed" }),
             _ => BadRequest(new { error = result.Message })
         };
@@ -62,6 +62,27 @@ public class AuthController(AuthService auth, IConfiguration config) : Controlle
     {
         await auth.ResendVerificationAsync(req, ct);
         return Accepted(new { message = CheckInboxMessage });
+    }
+
+    [EnableRateLimiting(AuthRateLimits.Policy)]
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest req, CancellationToken ct)
+    {
+        await auth.RequestPasswordResetAsync(req, ct);
+        return Accepted(new { message = CheckInboxMessage });
+    }
+
+    [EnableRateLimiting(AuthRateLimits.Policy)]
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest req, CancellationToken ct)
+    {
+        var result = await auth.ResetPasswordAsync(req, ct);
+        return result.Error switch
+        {
+            AuthError.None => await SignInAsync(result),
+            AuthError.InvalidToken => StatusCode(410, new { error = result.Message, code = "invalid_link" }),
+            _ => BadRequest(new { error = result.Message })
+        };
     }
 
     [HttpGet("external/google")]
@@ -97,7 +118,7 @@ public class AuthController(AuthService auth, IConfiguration config) : Controlle
 
         if (!result.Success) return Redirect("/login?error=google_unverified");
 
-        await SignInPrincipalAsync(result.User!);
+        await SignInPrincipalAsync(result);
         return Redirect("/");
     }
 
@@ -113,18 +134,20 @@ public class AuthController(AuthService auth, IConfiguration config) : Controlle
     public IActionResult Me() =>
         Ok(new { email = User.FindFirstValue(ClaimTypes.Email) });
 
-    private async Task<IActionResult> SignInAsync(UserDto user)
+    private async Task<IActionResult> SignInAsync(AuthResult result)
     {
-        await SignInPrincipalAsync(user);
-        return Ok(user);
+        await SignInPrincipalAsync(result);
+        return Ok(result.User);
     }
 
-    private Task SignInPrincipalAsync(UserDto user)
+    private Task SignInPrincipalAsync(AuthResult result)
     {
+        var user = result.User!;
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Email, user.Email)
+            new Claim(ClaimTypes.Email, user.Email),
+            new Claim(SessionValidation.StampClaim, result.SessionStamp!)
         };
         var principal = new ClaimsPrincipal(
             new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));

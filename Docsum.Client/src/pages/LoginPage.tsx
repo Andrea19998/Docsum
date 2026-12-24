@@ -6,7 +6,7 @@ import GoogleSignIn from '../auth/GoogleSignIn.tsx';
 import PasswordField from '../auth/PasswordField.tsx';
 import TermsNote from '../auth/TermsNote.tsx';
 import styles from '../auth/Auth.module.css';
-import { isEmailNotConfirmed, useAuth, useLogin, useResendVerification } from '../auth/useAuth.ts';
+import { isEmailNotConfirmed, useAuth, useLogin, useSendLink } from '../auth/useAuth.ts';
 
 const EXTERNAL_ERRORS: Record<string, string> = {
     google_failed: 'Google sign-in was cancelled or did not complete. Please try again.',
@@ -20,7 +20,7 @@ function LoginPage() {
     const [password, setPassword] = useState('');
 
     const login = useLogin();
-    const resend = useResendVerification();
+    const resend = useSendLink('confirm');
 
     if (user) return <Navigate to="/" replace />;
 
@@ -69,6 +69,7 @@ function LoginPage() {
 
                 <EmailField value={email} onChange={setEmail} autoFocus />
                 <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+                <Link className={styles.forgotLink} to="/forgot-password" state={{ email }}>Forgot password?</Link>
 
                 <button className={styles.button} type="submit" disabled={login.isPending}>
                     {login.isPending ? 'Signing in…' : 'Sign in'}

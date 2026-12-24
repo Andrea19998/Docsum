@@ -50,6 +50,7 @@ function useFinishSignIn() {
     const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
 
     return async () => {
+        queryClient.removeQueries({ type: 'inactive' });
         await queryClient.invalidateQueries({ queryKey: ['me'] });
         navigate(from && from !== '/login' ? from : '/', { replace: true });
     };
@@ -71,11 +72,29 @@ export function useRegister() {
     });
 }
 
-export function useResendVerification() {
+export type EmailLinkKind = 'confirm' | 'reset';
+
+const SEND_LINK_PATHS: Record<EmailLinkKind, string> = {
+    confirm: '/api/auth/resend-verification',
+    reset: '/api/auth/forgot-password',
+};
+
+export function useSendLink(kind: EmailLinkKind) {
     return useMutation({
-        mutationFn: (email: string) => api<Message>('/api/auth/resend-verification', json({ email })),
+        mutationFn: (email: string) => api<Message>(SEND_LINK_PATHS[kind], json({ email })),
     });
 }
+
+export function useResetPassword() {
+    const finish = useFinishSignIn();
+    return useMutation({
+        mutationFn: (data: { token: string; password: string }) =>
+            api<CurrentUser>('/api/auth/reset-password', json(data)),
+        onSuccess: finish,
+    });
+}
+
+export const isInvalidLink = (error: unknown) => error instanceof ApiError && error.status === 410;
 
 export function useVerifyEmail() {
     const finish = useFinishSignIn();

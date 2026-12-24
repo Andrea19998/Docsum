@@ -5,7 +5,7 @@ import AuthLayout from '../auth/AuthLayout.tsx';
 import CheckInbox from '../auth/CheckInbox.tsx';
 import EmailField from '../auth/EmailField.tsx';
 import styles from '../auth/Auth.module.css';
-import { isAlreadyConfirmed, useResendVerification, useVerifyEmail } from '../auth/useAuth.ts';
+import { isAlreadyConfirmed, useSendLink, useVerifyEmail } from '../auth/useAuth.ts';
 
 function VerifyEmailPage() {
     const [searchParams] = useSearchParams();
@@ -45,9 +45,9 @@ function VerifyEmailPage() {
 
 function LinkProblem({ message }: { message: string }) {
     const [email, setEmail] = useState('');
-    const resend = useResendVerification();
+    const resend = useSendLink('confirm');
 
-    if (resend.isSuccess) return <CheckInbox email={email.trim()} />;
+    if (resend.isSuccess) return <CheckInbox email={email.trim()} kind="confirm" />;
 
     return (
         <AuthLayout

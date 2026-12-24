@@ -162,6 +162,20 @@
     }
 }
 
+.buttonLink {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+}
+
+.forgotLink {
+    align-self: flex-end;
+    margin-top: -0.4rem;
+    color: var(--accent-bright);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
 .linkButton {
     padding: 0;
     border: none;

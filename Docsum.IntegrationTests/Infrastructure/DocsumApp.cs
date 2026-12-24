@@ -67,9 +67,13 @@ public sealed partial class DocsumApp(string connectionString) : WebApplicationF
         return browser;
     }
 
-    public string ConfirmationTokenFor(string email)
+    public string ConfirmationTokenFor(string email) => TokenFor(email, "Confirm your Docsum account");
+
+    public string PasswordResetTokenFor(string email) => TokenFor(email, "Reset your Docsum password");
+
+    private string TokenFor(string email, string subject)
     {
-        var mail = Emails.Sent.Last(m => m.To == email && m.Subject == "Confirm your Docsum account");
+        var mail = Emails.Sent.Last(m => m.To == email && m.Subject == subject);
         return Uri.UnescapeDataString(TokenInLink().Match(mail.Body).Groups[1].Value);
     }
 
@@ -85,7 +89,7 @@ public sealed partial class DocsumApp(string connectionString) : WebApplicationF
         if (Directory.Exists(StoragePath)) Directory.Delete(StoragePath, recursive: true);
     }
 
-    [GeneratedRegex(@"verify-email\?token=([^\s""<]+)")]
+    [GeneratedRegex(@"(?:verify-email|reset-password)\?token=([^\s""<]+)")]
     private static partial Regex TokenInLink();
 }
 

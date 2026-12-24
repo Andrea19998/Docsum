@@ -18,7 +18,7 @@ public class AuthServiceTests
 
     public AuthServiceTests()
     {
-        _sut = new AuthService(_users, _hasher, _breached, _email, new FakeEmailVerificationTokens(),
+        _sut = new AuthService(_users, _hasher, _breached, _email, new FakeEmailTokens(),
             new AuthOptions("http://app.test/"));
     }
 
@@ -231,8 +231,8 @@ public class AuthServiceTests
     [Theory]
     [InlineData("")]
     [InlineData("forged")]
-    [InlineData("tok.not-a-payload")]
-    [InlineData("tok.999:0000000000000000")]
+    [InlineData("ConfirmEmail.not-a-payload")]
+    [InlineData("ConfirmEmail.999:0000000000000000")]
     public async Task VerifyEmail_WithBadToken_Fails(string token)
     {
         await _sut.RegisterAsync(new RegisterRequest(Email, Password), Ct);
@@ -333,5 +333,166 @@ public class AuthServiceTests
         Assert.False(result.Success);
         Assert.Empty(_users.ExternalLogins);
         Assert.Equal("hashed:" + Password, user.PasswordHash);
+    }
+
+    private const string NewPassword = "a brand new password";
+
+    private async Task<string> RequestResetTokenAsync(string email = Email)
+    {
+        await _sut.RequestPasswordResetAsync(new ForgotPasswordRequest(email), Ct);
+        Assert.Equal("Reset your Docsum password", _email.Sent[^1].Subject);
+        return TokenFrom(_email.Sent[^1]);
+    }
+
+    [Fact]
+    public async Task RequestPasswordReset_SendsLinkToTheOwner_AndChangesNothing()
+    {
+        var user = await RegisterAndConfirmAsync();
+        _email.Sent.Clear();
+
+        await _sut.RequestPasswordResetAsync(new ForgotPasswordRequest(" TEST@example.com "), Ct);
+
+        var sent = Assert.Single(_email.Sent);
+        Assert.Equal(Email, sent.To);
+        Assert.Contains("http://app.test/reset-password?token=", sent.Body);
+        Assert.Equal("hashed:" + Password, user.PasswordHash);
+    }
+
+    [Theory]
+    [InlineData("nobody@example.com")]
+    [InlineData("not-an-email")]
+    [InlineData("")]
+    public async Task RequestPasswordReset_ForUnknownAddress_SendsNothing(string email)
+    {
+        await RegisterAndConfirmAsync();
+        _email.Sent.Clear();
+
+        await _sut.RequestPasswordResetAsync(new ForgotPasswordRequest(email), Ct);
+
+        Assert.Empty(_email.Sent);
+    }
+
+    [Fact]
+    public async Task ResetPassword_ReplacesPassword_SignsIn_AndNotifiesTheOwner()
+    {
+        await RegisterAndConfirmAsync();
+        var token = await RequestResetTokenAsync();
+
+        var result = await _sut.ResetPasswordAsync(new ResetPasswordRequest(token, NewPassword), Ct);
+
+        Assert.True(result.Success);
+        Assert.Equal(Email, result.User!.Email);
+        Assert.False((await _sut.LoginAsync(new LoginRequest(Email, Password), Ct)).Success);
+        Assert.True((await _sut.LoginAsync(new LoginRequest(Email, NewPassword), Ct)).Success);
+        Assert.Equal("Your Docsum password was changed", _email.Sent[^1].Subject);
+        Assert.DoesNotContain("token=", _email.Sent[^1].Body);
+    }
+
+    [Fact]
+    public async Task ResetPassword_InvalidatesEveryOlderLink()
+    {
+        await RegisterAndConfirmAsync();
+        var first = await RequestResetTokenAsync();
+        var second = await RequestResetTokenAsync();
+        await _sut.ResetPasswordAsync(new ResetPasswordRequest(second, NewPassword), Ct);
+
+        var again = await _sut.ResetPasswordAsync(new ResetPasswordRequest(second, "attackers password"), Ct);
+        var older = await _sut.ResetPasswordAsync(new ResetPasswordRequest(first, "attackers password"), Ct);
+
+        Assert.Equal(AuthError.InvalidToken, again.Error);
+        Assert.Equal(AuthError.InvalidToken, older.Error);
+        Assert.Equal("hashed:" + NewPassword, _users.Users.Single().PasswordHash);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("forged")]
+    [InlineData("ResetPassword.not-a-payload")]
+    [InlineData("ResetPassword.999:0000000000000000")]
+    public async Task ResetPassword_WithBadToken_Fails_WithoutCheckingThePassword(string token)
+    {
+        var user = await RegisterAndConfirmAsync();
+        var calls = _breached.Calls;
+
+        var result = await _sut.ResetPasswordAsync(new ResetPasswordRequest(token, NewPassword), Ct);
+
+        Assert.Equal(AuthError.InvalidToken, result.Error);
+        Assert.Equal("hashed:" + Password, user.PasswordHash);
+        Assert.Equal(calls, _breached.Calls);
+    }
+
+    [Fact]
+    public async Task ConfirmationAndResetLinks_AreNotInterchangeable()
+    {
+        await _sut.RegisterAsync(new RegisterRequest(Email, Password), Ct);
+        var confirmToken = TokenFrom(_email.Sent[^1]);
+        var resetToken = await RequestResetTokenAsync();
+
+        var reset = await _sut.ResetPasswordAsync(new ResetPasswordRequest(confirmToken, NewPassword), Ct);
+        var confirm = await _sut.VerifyEmailAsync(new VerifyEmailRequest(resetToken), Ct);
+
+        Assert.Equal(AuthError.InvalidToken, reset.Error);
+        Assert.Equal(AuthError.InvalidToken, confirm.Error);
+    }
+
+    [Theory]
+    [InlineData("too short")]
+    [InlineData("known leaked password")]
+    public async Task ResetPassword_WithRejectedPassword_KeepsTheLinkUsable(string rejected)
+    {
+        await RegisterAndConfirmAsync();
+        _breached.Breached.Add("known leaked password");
+        var token = await RequestResetTokenAsync();
+
+        var refused = await _sut.ResetPasswordAsync(new ResetPasswordRequest(token, rejected), Ct);
+        var retried = await _sut.ResetPasswordAsync(new ResetPasswordRequest(token, NewPassword), Ct);
+
+        Assert.Equal(AuthError.PasswordRejected, refused.Error);
+        Assert.True(retried.Success);
+    }
+
+    [Fact]
+    public async Task ResetPassword_OnUnconfirmedAccount_ConfirmsIt_AndKillsTheOldConfirmationLink()
+    {
+        await _sut.RegisterAsync(new RegisterRequest(Email, "attackers password"), Ct);
+        var confirmToken = TokenFrom(_email.Sent[^1]);
+        var resetToken = await RequestResetTokenAsync();
+
+        Assert.True((await _sut.ResetPasswordAsync(new ResetPasswordRequest(resetToken, NewPassword), Ct)).Success);
+
+        Assert.True((await _sut.LoginAsync(new LoginRequest(Email, NewPassword), Ct)).Success);
+        Assert.False((await _sut.LoginAsync(new LoginRequest(Email, "attackers password"), Ct)).Success);
+        Assert.Equal(AuthError.InvalidToken,
+            (await _sut.VerifyEmailAsync(new VerifyEmailRequest(confirmToken), Ct)).Error);
+    }
+
+    [Fact]
+    public async Task ResetPassword_OnGoogleOnlyAccount_AddsAPassword_AndGoogleStillWorks()
+    {
+        var google = new ExternalIdentity("google", "g-1", Email, true);
+        await _sut.ExternalLoginAsync(google, Ct);
+        var token = await RequestResetTokenAsync();
+
+        Assert.True((await _sut.ResetPasswordAsync(new ResetPasswordRequest(token, NewPassword), Ct)).Success);
+
+        Assert.True((await _sut.LoginAsync(new LoginRequest(Email, NewPassword), Ct)).Success);
+        Assert.True((await _sut.ExternalLoginAsync(google, Ct)).Success);
+        Assert.Single(_users.Users);
+    }
+
+    [Fact]
+    public async Task Session_IsValidUntilThePasswordChanges()
+    {
+        var user = await RegisterAndConfirmAsync();
+        var before = (await _sut.LoginAsync(new LoginRequest(Email, Password), Ct)).SessionStamp;
+        Assert.True(await _sut.IsSessionValidAsync(user.Id, before, Ct));
+
+        var after = (await _sut.ResetPasswordAsync(
+            new ResetPasswordRequest(await RequestResetTokenAsync(), NewPassword), Ct)).SessionStamp;
+
+        Assert.False(await _sut.IsSessionValidAsync(user.Id, before, Ct));
+        Assert.True(await _sut.IsSessionValidAsync(user.Id, after, Ct));
+        Assert.False(await _sut.IsSessionValidAsync(user.Id, null, Ct));
+        Assert.False(await _sut.IsSessionValidAsync(999, after, Ct));
     }
 }

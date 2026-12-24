@@ -116,5 +116,55 @@ public class AuthFlowTests(PostgresContainer postgres) : IAsyncLifetime
         Assert.Contains("Too many attempts", await blocked.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task PasswordReset_SignsInHere_AndSignsOutEverywhereElse()
+    {
+        const string email = "gina@example.com";
+        const string newPassword = "a completely new password";
+        var otherDevice = await _app.SignedInBrowserAsync(email);
+        Assert.Equal(HttpStatusCode.OK, (await otherDevice.GetAsync("/api/auth/me")).StatusCode);
+
+        var browser = _app.CreateBrowser();
+        var forgot = await browser.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+        Assert.Equal(HttpStatusCode.Accepted, forgot.StatusCode);
+        var token = _app.PasswordResetTokenFor(email);
+
+        var leaked = await browser.PostAsJsonAsync("/api/auth/reset-password",
+            new { token, password = FixedBreachedPasswordChecker.BreachedPassword });
+        Assert.Equal(HttpStatusCode.BadRequest, leaked.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await otherDevice.GetAsync("/api/auth/me")).StatusCode);
+
+        var reset = await browser.PostAsJsonAsync("/api/auth/reset-password", new { token, password = newPassword });
+        Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+        Assert.DoesNotContain("stamp", await reset.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/api/auth/me")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await otherDevice.GetAsync("/api/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await otherDevice.GetAsync("/api/documents")).StatusCode);
+
+        var again = await _app.CreateBrowser().PostAsJsonAsync("/api/auth/reset-password", new { token, password = newPassword });
+        Assert.Equal(HttpStatusCode.Gone, again.StatusCode);
+
+        var oldLogin = await otherDevice.PostAsJsonAsync("/api/auth/login", new { email, password = DocsumApp.Password });
+        var newLogin = await otherDevice.PostAsJsonAsync("/api/auth/login", new { email, password = newPassword });
+        Assert.Equal(HttpStatusCode.Unauthorized, oldLogin.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, newLogin.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await otherDevice.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ForgotPassword_AnswersTheSame_ForKnownAndUnknownAddresses()
+    {
+        await _app.SignedInBrowserAsync("hugo@example.com");
+        var browser = _app.CreateBrowser();
+
+        var known = await browser.PostAsJsonAsync("/api/auth/forgot-password", new { email = "hugo@example.com" });
+        var unknown = await browser.PostAsJsonAsync("/api/auth/forgot-password", new { email = "nobody@example.com" });
+
+        Assert.Equal(known.StatusCode, unknown.StatusCode);
+        Assert.Equal(await known.Content.ReadAsStringAsync(), await unknown.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(_app.Emails.Sent, m => m.To == "nobody@example.com");
+    }
+
     private record MeResponse(string Email);
 }

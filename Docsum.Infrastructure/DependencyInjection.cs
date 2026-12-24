@@ -28,7 +28,7 @@ public static class DependencyInjection
             c.BaseAddress = PwnedPasswordsChecker.BaseAddress;
             c.Timeout = PwnedPasswordsChecker.Timeout;
         }).RemoveAllLoggers();
-        services.AddSingleton<IEmailVerificationTokens, DataProtectionEmailTokens>();
+        services.AddSingleton<IEmailTokens, DataProtectionEmailTokens>();
         services.AddEmail(configuration);
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<IFolderRepository, FolderRepository>();

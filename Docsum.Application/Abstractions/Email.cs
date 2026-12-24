@@ -4,9 +4,12 @@ public interface IEmailSender
 {
     Task SendAsync(string to, string subject, string body, CancellationToken ct);
 }
-public interface IEmailVerificationTokens
-{
-    string Create(string payload);
 
-    string? Read(string token);
+public enum EmailTokenPurpose { ConfirmEmail, ResetPassword }
+
+public interface IEmailTokens
+{
+    string Create(EmailTokenPurpose purpose, string payload);
+
+    string? Read(EmailTokenPurpose purpose, string token);
 }

@@ -36,6 +36,7 @@ var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefa
         options.ExpireTimeSpan = TimeSpan.FromHours(2);
         options.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
         options.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
+        options.Events.OnValidatePrincipal = SessionValidation.ValidateAsync;
         options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest
