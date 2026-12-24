@@ -93,8 +93,12 @@ export default function ChatComposer({ disabled, pending, placeholder, onSend }:
                         <li key={item.id} className={styles.file}>
                             {item.previewUrl
                                 ? <img src={item.previewUrl} alt="" className={styles.preview} />
-                                : <FileText size={18} aria-hidden="true" />}
-                            <span className={styles.fileName}>{item.file.name}</span>
+                                : (
+                                    <>
+                                        <FileText size={18} aria-hidden="true" />
+                                        <span className={styles.fileName}>{item.file.name}</span>
+                                    </>
+                                )}
                             <button
                                 type="button"
                                 className={styles.remove}
