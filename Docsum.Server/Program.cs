@@ -13,7 +13,6 @@ var builder = WebApplication.CreateBuilder(args);
 var storagePath = builder.Configuration["Storage:Path"]
                   ?? Path.Combine(builder.Environment.ContentRootPath, "storage");
 
-// Add services to the container.
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
@@ -46,7 +45,6 @@ var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefa
 
 authentication.AddGoogleIfConfigured(builder.Configuration, builder.Environment);
 
-// Slows down password guessing and email spamming. Partitioned per client IP.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -60,7 +58,6 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
